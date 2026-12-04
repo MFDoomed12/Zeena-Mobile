@@ -1,0 +1,186 @@
+package com.mfdoomed.zeena;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.widget.*;
+
+public final class CrystalSettings
+    extends LinearLayout {
+
+    private final Appearance appearance;
+    private final Runnable refresh;
+
+    private int dp(float n) {
+        return Math.round(n * getResources()
+            .getDisplayMetrics().density);
+    }
+
+    private TextView label(String value, int size) {
+        TextView t = new TextView(getContext());
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(Color.WHITE);
+        t.setPadding(0,dp(8),0,dp(8));
+        return t;
+    }
+
+    public CrystalSettings(
+        Context context,
+        Appearance appearance,
+        Runnable refresh
+    ) {
+        super(context);
+
+        this.appearance = appearance;
+        this.refresh = refresh;
+
+        setOrientation(VERTICAL);
+        setPadding(dp(18),dp(12),dp(18),dp(18));
+
+        rebuild();
+    }
+
+    public void rebuild() {
+        removeAllViews();
+
+        setBackground(
+            appearance.glass(dp(24),dp(1),false)
+        );
+
+        addView(label("Settings",25));
+        addView(label("Appearance",18));
+        addView(label(
+            "Personalise your Zeena experience",13
+        ));
+
+        for(int row=0;row<2;row++) {
+
+            LinearLayout line =
+                new LinearLayout(getContext());
+
+            line.setGravity(Gravity.CENTER);
+
+            for(int column=0;column<4;column++) {
+
+                final int index=row*4+column;
+
+                LinearLayout cell =
+                    new LinearLayout(getContext());
+
+                cell.setOrientation(VERTICAL);
+                cell.setGravity(Gravity.CENTER);
+
+                TextView swatch =
+                    label("●",32);
+
+                swatch.setGravity(Gravity.CENTER);
+                swatch.setTextColor(Color.parseColor(
+                    Appearance.COLORS[index]
+                ));
+
+                swatch.setContentDescription(
+                    Appearance.NAMES[index]
+                );
+
+                swatch.setBackground(
+                    appearance.glass(
+                        dp(28),dp(1),
+                        appearance.accent()
+                        == Color.parseColor(
+                            Appearance.COLORS[index])
+                    )
+                );
+
+                cell.addView(swatch,
+                    new LayoutParams(dp(52),dp(52)));
+
+                TextView name=label(
+                    Appearance.NAMES[index],10
+                );
+
+                name.setGravity(Gravity.CENTER);
+                cell.addView(name);
+
+                cell.setOnClickListener(v -> {
+                    appearance.select(index);
+                    refresh.run();
+                    rebuild();
+                });
+
+                line.addView(cell,
+                    new LayoutParams(0,-2,1));
+            }
+
+            addView(line);
+        }
+
+        addView(label("Custom accent colour",15));
+
+        LinearLayout custom =
+            new LinearLayout(getContext());
+
+        EditText hex = new EditText(getContext());
+        hex.setSingleLine(true);
+        hex.setTextColor(Color.WHITE);
+        hex.setText(String.format(
+            "#%06X",
+            appearance.accent() & 0xFFFFFF
+        ));
+
+        Button apply = new Button(getContext());
+        apply.setText("Apply");
+        apply.setAllCaps(false);
+        apply.setTextColor(Color.WHITE);
+        apply.setBackground(
+            appearance.glass(dp(18),dp(1),true)
+        );
+
+        custom.addView(hex,
+            new LayoutParams(0,-2,1));
+        custom.addView(apply,
+            new LayoutParams(dp(80),dp(44)));
+
+        addView(custom);
+
+        apply.setOnClickListener(v -> {
+            String value=hex.getText()
+                .toString().trim();
+
+            if(!value.matches("#[0-9a-fA-F]{6}")) {
+                hex.setError("Use #RRGGBB");
+                return;
+            }
+
+            appearance.custom(value);
+            refresh.run();
+            rebuild();
+        });
+
+        addView(label("Motion",18));
+
+        Switch motion = new Switch(getContext());
+        motion.setText("Fluid animations");
+        motion.setTextColor(Color.WHITE);
+        motion.setChecked(appearance.motion());
+
+        motion.setOnCheckedChangeListener(
+            (button,checked) -> {
+                appearance.motion(checked);
+                refresh.run();
+            }
+        );
+
+        addView(motion);
+
+        addView(label("Intelligence",18));
+        addView(label(
+            "Qwen3 1.7B · Local native engine",13
+        ));
+        addView(label(
+            "Standalone processing · Offline",13
+        ));
+
+        addView(label("Zeena Mobile V0.7",12));
+    }
+}

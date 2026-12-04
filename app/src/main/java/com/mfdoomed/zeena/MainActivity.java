@@ -29,6 +29,15 @@ public class MainActivity extends Activity {
         Color.rgb(44,32,63);
 
     private LinearLayout root, chat;
+    private Appearance appearance;
+    private CrystalSettings settings;
+    private ScrollView settingsScroll;
+    private LinearLayout composer;
+    private View orb;
+    private TextView title;
+    private Button settingsButton;
+    private android.animation.ObjectAnimator breathing;
+    private boolean settingsOpen = false;
     private ScrollView scroll;
     private TextView status;
     private EditText input;
@@ -67,27 +76,43 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
-        b.setBackground(shape(PANEL,18));
+        b.setBackground(
+            appearance.glass(dp(18),dp(1),false)
+        );
         return b;
     }
 
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        appearance = new Appearance(this);
 
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackground(appearance.background());
         root.setPadding(dp(14),dp(12),dp(14),dp(8));
 
-        TextView title = text("Z E E N A",27);
+        title = text("Zeena",27);
         title.setGravity(Gravity.CENTER);
         title.setTypeface(null,Typeface.BOLD);
-        title.setTextColor(Color.rgb(225,195,255));
-        root.addView(title);
+        title.setTextColor(Color.WHITE);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        settingsButton = button("⚙");
+        settingsButton.setTextSize(23);
+        settingsButton.setContentDescription("Settings");
+
+        header.addView(title,
+            new LinearLayout.LayoutParams(0,dp(48),1));
+
+        header.addView(settingsButton,
+            new LinearLayout.LayoutParams(dp(48),dp(48)));
+
+        root.addView(header);
 
         status = text("Checking AI engine...",12);
         status.setGravity(Gravity.CENTER);
@@ -108,7 +133,7 @@ public class MainActivity extends Activity {
 
         root.addView(toolbar);
 
-        View orb = new View(this);
+        orb = new View(this);
         GradientDrawable glow = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[]{
@@ -118,7 +143,7 @@ public class MainActivity extends Activity {
             }
         );
         glow.setShape(GradientDrawable.OVAL);
-        orb.setBackground(glow);
+        orb.setBackground(appearance.orb());
         orb.setElevation(dp(8));
 
         LinearLayout.LayoutParams op =
@@ -137,15 +162,17 @@ public class MainActivity extends Activity {
         root.addView(scroll,
             new LinearLayout.LayoutParams(-1,0,1));
 
-        LinearLayout composer = new LinearLayout(this);
+        composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(8),dp(5),dp(5),dp(5));
-        composer.setBackground(shape(PANEL,26));
+        composer.setBackground(
+            appearance.glass(dp(26),dp(1),false)
+        );
 
         input = new EditText(this);
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.rgb(170,150,190));
-        input.setHint("Talk to Zeena...");
+        input.setHint("Message Zeena...");
         input.setTextSize(16);
         input.setBackgroundColor(Color.TRANSPARENT);
         input.setMaxLines(4);
@@ -153,16 +180,36 @@ public class MainActivity extends Activity {
         composer.addView(input,
             new LinearLayout.LayoutParams(0,-2,1));
 
-        send = button("Send");
-        send.setBackground(shape(PURPLE,24));
+        send = button("↑");
+        send.setTextSize(24);
+        send.setContentDescription("Send message");
+        send.setBackground(
+            appearance.glass(dp(24),dp(1),true)
+        );
 
         composer.addView(send,
             new LinearLayout.LayoutParams(dp(70),dp(48)));
 
         root.addView(composer);
 
+        settings = new CrystalSettings(
+            this, appearance, this::applyAppearance
+        );
+
+        settingsScroll = new ScrollView(this);
+        settingsScroll.setFillViewport(true);
+        settingsScroll.addView(settings);
+        settingsScroll.setVisibility(View.GONE);
+
+        root.addView(settingsScroll,
+            new LinearLayout.LayoutParams(-1,0,1));
+
+        settingsButton.setOnClickListener(
+            v -> toggleSettings()
+        );
+
         TextView footer = text(
-            "ZEENA MOBILE V0.6 ALPHA 3 | MFdoomed",10
+            "ZEENA MOBILE V0.7 ALPHA 1 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(Color.rgb(170,150,190));
@@ -170,6 +217,7 @@ public class MainActivity extends Activity {
         root.addView(footer);
 
         setContentView(root);
+        applyAppearance();
 
         restoreMemory();
 
@@ -211,9 +259,10 @@ public class MainActivity extends Activity {
     private TextView bubble(String value, boolean user) {
         TextView t=text(value,16);
         t.setPadding(dp(15),dp(12),dp(15),dp(12));
-        t.setBackground(shape(
-            user ? Color.rgb(99,52,154) : PANEL,20
-        ));
+        t.setTag(user ? "user" : "assistant");
+        t.setBackground(
+            appearance.glass(dp(20),dp(1),user)
+        );
         t.setMaxWidth((int)(
             getResources().getDisplayMetrics().widthPixels
             * 0.82
@@ -230,6 +279,150 @@ public class MainActivity extends Activity {
             scroll.fullScroll(View.FOCUS_DOWN));
 
         return t;
+    }
+
+
+    private void toggleSettings() {
+        settingsOpen = !settingsOpen;
+
+        scroll.setVisibility(
+            settingsOpen ? View.GONE : View.VISIBLE
+        );
+
+        composer.setVisibility(
+            settingsOpen ? View.GONE : View.VISIBLE
+        );
+
+        orb.setVisibility(
+            settingsOpen ? View.GONE : View.VISIBLE
+        );
+
+        settingsScroll.setVisibility(
+            settingsOpen ? View.VISIBLE : View.GONE
+        );
+
+        settingsButton.setText(
+            settingsOpen ? "×" : "⚙"
+        );
+
+        settingsButton.setContentDescription(
+            settingsOpen ? "Close settings" : "Settings"
+        );
+
+        if(settingsOpen) {
+            settings.rebuild();
+
+            android.view.inputmethod.InputMethodManager im =
+                (android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+
+            im.hideSoftInputFromWindow(
+                input.getWindowToken(),0
+            );
+        }
+
+        applyAppearance();
+
+        if(appearance.motion()) {
+            View target=settingsOpen
+                ? settingsScroll : scroll;
+
+            target.setAlpha(0f);
+            target.animate()
+                .alpha(1f)
+                .setDuration(240)
+                .start();
+        }
+    }
+
+    private void applyAppearance() {
+
+        root.setBackground(appearance.background());
+
+        getWindow().setStatusBarColor(
+            Color.rgb(15,14,22)
+        );
+
+        getWindow().setNavigationBarColor(
+            Color.rgb(15,14,22)
+        );
+
+        settingsButton.setBackground(
+            appearance.glass(dp(24),dp(1),settingsOpen)
+        );
+
+        reconnect.setBackground(
+            appearance.glass(dp(18),dp(1),false)
+        );
+
+        clear.setBackground(
+            appearance.glass(dp(18),dp(1),false)
+        );
+
+        composer.setBackground(
+            appearance.glass(dp(26),dp(1),false)
+        );
+
+        send.setBackground(
+            appearance.glass(dp(24),dp(1),true)
+        );
+
+        orb.setBackground(appearance.orb());
+
+        for(int i=0;i<chat.getChildCount();i++) {
+            View child=chat.getChildAt(i);
+
+            child.setBackground(
+                appearance.glass(
+                    dp(20),dp(1),
+                    "user".equals(child.getTag())
+                )
+            );
+        }
+
+        if(breathing != null) {
+            breathing.cancel();
+        }
+
+        orb.setAlpha(1f);
+
+        if(appearance.motion() && !settingsOpen) {
+            breathing =
+                android.animation.ObjectAnimator.ofFloat(
+                    orb,"alpha",1f,0.72f,1f
+                );
+
+            breathing.setDuration(3000);
+
+            breathing.setRepeatCount(
+                android.animation.ValueAnimator.INFINITE
+            );
+
+            breathing.start();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if(settingsOpen) {
+            toggleSettings();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if(breathing != null) breathing.cancel();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if(appearance != null && orb != null) {
+            applyAppearance();
+        }
     }
 
     private void saveMemory() {
