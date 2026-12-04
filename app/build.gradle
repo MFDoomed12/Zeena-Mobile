@@ -29,8 +29,8 @@ android {
                 arguments '-DANDROID_STL=c++_shared'
             }
         }
-        versionCode 7
-        versionName '0.6-alpha1'
+        versionCode 8
+        versionName '0.6-alpha2'
     }
 
     signingConfigs {
