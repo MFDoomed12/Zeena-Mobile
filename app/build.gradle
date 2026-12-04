@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.mfdoomed.zeena'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mfdoomed.zeena'
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName '0.3'
+    }
+}
