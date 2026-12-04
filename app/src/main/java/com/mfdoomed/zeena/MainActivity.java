@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         root.addView(composer);
 
         TextView footer = text(
-            "ZEENA MOBILE V0.4 | MFdoomed",10
+            "ZEENA MOBILE V0.5 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(Color.rgb(170,150,190));
@@ -252,7 +252,9 @@ public class MainActivity extends Activity {
 
         try {
             c.setConnectTimeout(5000);
-            c.setReadTimeout(90000);
+            c.setReadTimeout(
+                body == null ? 5000 : 90000
+            );
             c.setUseCaches(false);
 
             if(body!=null) {
@@ -337,6 +339,37 @@ public class MainActivity extends Activity {
         status.setText("Generating response...");
         long start=SystemClock.elapsedRealtime();
 
+        String nativeAnswer =
+            Intelligence.answer(this,value);
+
+        if(nativeAnswer != null) {
+            reply.setText(nativeAnswer);
+
+            try {
+                history.put(new JSONObject()
+                    .put("role","user")
+                    .put("content",value));
+
+                history.put(new JSONObject()
+                    .put("role","assistant")
+                    .put("content",nativeAnswer));
+
+                saveMemory();
+            } catch(Exception ignored) {}
+
+            double seconds =
+                (SystemClock.elapsedRealtime()-start)
+                /1000.0;
+
+            status.setText(String.format(
+                java.util.Locale.UK,
+                "Native answer | %.3fs",seconds
+            ));
+
+            finishRequest();
+            return;
+        }
+
         worker.execute(() -> {
             try {
                 JSONArray messages=new JSONArray();
@@ -347,7 +380,15 @@ public class MainActivity extends Activity {
                         "You are Zeena, a warm, confident, "
                         +"helpful personal AI assistant "
                         +"developed by MFdoomed. "
-                        +"Be accurate and concise."
+                        +"Answer the exact question asked. "
+                        +"Be natural, accurate and concise. "
+                        +"Do not invent facts or capabilities. "
+                        +"Admit uncertainty when necessary. "
+                        +"Respect explicit user corrections. "
+                        +"Do not add unrelated calculations. "
+                        +"You have no live internet access. "
+                        +"Current device date and time: "
+                        +Intelligence.awareness()
                     ));
 
                 int from=Math.max(0,history.length()-4);
@@ -361,7 +402,7 @@ public class MainActivity extends Activity {
 
                 JSONObject body=new JSONObject()
                     .put("messages",messages)
-                    .put("temperature",0.6)
+                    .put("temperature",0.45)
                     .put("max_tokens",128)
                     .put("stream",false)
                     .put("chat_template_kwargs",
@@ -378,7 +419,9 @@ public class MainActivity extends Activity {
                     .getJSONObject("message")
                     .getString("content");
 
-                if(answer.trim().isEmpty())
+                if(answer == null
+                    || answer.trim().isEmpty()
+                    || answer.trim().equals("null"))
                     throw new IOException("Empty response");
 
                 double seconds=

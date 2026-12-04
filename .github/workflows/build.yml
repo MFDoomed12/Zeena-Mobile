@@ -25,18 +25,9 @@ jobs:
 
       - name: Locate Android SDK
         run: |
-          echo "SDK: $ANDROID_HOME"
-
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: SDK manager not found"
-            exit 1
-          fi
-
-          echo "Found: $SDKMANAGER"
+          test -n "$SDKMANAGER"
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-          "$SDKMANAGER" --version
 
       - name: Prepare Android SDK
         run: |
@@ -44,26 +35,47 @@ jobs:
             "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
           fi
 
-          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
-          echo "Android SDK ready"
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Compile Zeena
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Verify APK
+      - name: Prepare permanent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZEENA_KEYSTORE }}
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
+          umask 077
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zeena-release.jks"
+          test -s "$RUNNER_TEMP/zeena-release.jks"
+          echo "ZEENA_KEYSTORE_PATH=$RUNNER_TEMP/zeena-release.jks" >> "$GITHUB_ENV"
+
+      - name: Compile signed Zeena
+        env:
+          ZEENA_KEYSTORE_PASSWORD: ${{ secrets.ZEENA_KEYSTORE_PASSWORD }}
+          ZEENA_KEY_ALIAS: ${{ secrets.ZEENA_KEY_ALIAS }}
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK integrity and signature
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/apk-info.txt"
+          grep "versionName='0.5'" "$RUNNER_TEMP/apk-info.txt"
+          grep "versionCode='6'" "$RUNNER_TEMP/apk-info.txt"
+          sha256sum "$APK"
+          ls -lh "$APK"
 
       - name: Upload Zeena APK
         uses: actions/upload-artifact@v4
         with:
-          name: Zeena-Mobile-V0.4
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Zeena-Mobile-V0.5
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Remove temporary signing key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/zeena-release.jks"

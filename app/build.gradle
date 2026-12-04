@@ -10,7 +10,26 @@ android {
         applicationId 'com.mfdoomed.zeena'
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '0.4'
+        versionCode 6
+        versionName '0.5'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(
+                System.getenv("ZEENA_KEYSTORE_PATH")
+                ?: "zeena-release.jks"
+            )
+            storePassword System.getenv("ZEENA_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ZEENA_KEY_ALIAS")
+            keyPassword System.getenv("ZEENA_KEYSTORE_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 }
