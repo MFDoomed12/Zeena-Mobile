@@ -6,12 +6,31 @@ android {
     namespace 'com.mfdoomed.zeena'
     compileSdk 35
 
+    ndkVersion '29.0.14206865'
+
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.31.6'
+        }
+    }
+
     defaultConfig {
         applicationId 'com.mfdoomed.zeena'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '0.5'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared'
+            }
+        }
+        versionCode 7
+        versionName '0.6-alpha1'
     }
 
     signingConfigs {

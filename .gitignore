@@ -8,3 +8,5 @@ local.properties
 
 apk/
 *.apk
+
+**/.cxx/
