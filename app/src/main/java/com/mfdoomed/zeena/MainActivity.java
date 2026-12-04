@@ -10,15 +10,16 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import org.json.*;
-import java.net.*;
+import android.content.Intent;
+import android.net.Uri;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
 
-    private static final String BASE =
-        "http://127.0.0.1:8080";
+    private static final int PICK_MODEL = 601;
+    private boolean engineReady = false;
 
     private static final int BG =
         Color.rgb(16,11,29);
@@ -96,7 +97,7 @@ public class MainActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER);
 
-        reconnect = button("Reconnect");
+        reconnect = button("Import model");
         clear = button("+ New chat");
 
         toolbar.addView(reconnect,
@@ -161,7 +162,7 @@ public class MainActivity extends Activity {
         root.addView(composer);
 
         TextView footer = text(
-            "ZEENA MOBILE V0.5 | MFdoomed",10
+            "ZEENA MOBILE V0.6 ALPHA 3 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(Color.rgb(170,150,190));
@@ -185,7 +186,14 @@ public class MainActivity extends Activity {
             }
         }
 
-        reconnect.setOnClickListener(v -> checkEngine());
+        reconnect.setOnClickListener(v -> {
+            if (busy) return;
+            if (ModelManager.exists(this)) {
+                checkEngine();
+            } else {
+                selectModel();
+            }
+        });
 
         clear.setOnClickListener(v -> {
             if(busy)return;
@@ -242,90 +250,189 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String request(String path, JSONObject body)
-        throws Exception {
+    private void selectModel() {
+        if (busy) return;
 
-        HttpURLConnection c=(HttpURLConnection)
-            new URL(BASE+path).openConnection(
-                Proxy.NO_PROXY
-            );
+        Intent intent = new Intent(
+            Intent.ACTION_OPEN_DOCUMENT
+        );
+
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
 
         try {
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(
-                body == null ? 5000 : 90000
-            );
-            c.setUseCaches(false);
-
-            if(body!=null) {
-                c.setRequestMethod("POST");
-                c.setDoOutput(true);
-                c.setRequestProperty(
-                    "Content-Type","application/json"
-                );
-
-                try(OutputStream out=c.getOutputStream()) {
-                    out.write(body.toString().getBytes(
-                        StandardCharsets.UTF_8
-                    ));
-                }
-            }
-
-            int code=c.getResponseCode();
-
-            if(code!=200)
-                throw new IOException("HTTP "+code);
-
-            try(InputStream in=c.getInputStream();
-                ByteArrayOutputStream out=
-                    new ByteArrayOutputStream()) {
-
-                byte[] buf=new byte[4096];
-                int n;
-
-                while((n=in.read(buf))!=-1)
-                    out.write(buf,0,n);
-
-                return out.toString("UTF-8");
-            }
-
-        } finally {
-            c.disconnect();
+            startActivityForResult(intent, PICK_MODEL);
+        } catch (Exception e) {
+            status.setText("Unable to open file picker");
         }
     }
 
-    private void checkEngine() {
-        if(busy)return;
+    @Override
+    protected void onActivityResult(
+        int requestCode, int resultCode, Intent data
+    ) {
+        super.onActivityResult(
+            requestCode, resultCode, data
+        );
 
+        if (requestCode != PICK_MODEL
+            || resultCode != RESULT_OK
+            || data == null
+            || data.getData() == null
+            || busy) return;
+
+        Uri uri = data.getData();
+
+        busy = true;
+        engineReady = false;
+
+        send.setEnabled(false);
         reconnect.setEnabled(false);
-        status.setText("Checking AI engine...");
+        clear.setEnabled(false);
+
+        status.setText("Importing AI model... 0%");
 
         worker.execute(() -> {
-            String result;
             try {
-                JSONObject health=new JSONObject(
-                    request("/health",null)
+                ModelManager.importModel(
+                    getApplicationContext(),
+                    uri,
+                    percent -> runOnUiThread(() -> {
+                        if (!isDestroyed()) {
+                            status.setText(
+                                "Importing AI model... "
+                                + percent + "%"
+                            );
+                        }
+                    })
                 );
-                result="ok".equals(health.optString("status"))
-                    ?"Local AI - Ready"
-                    :"Engine not ready";
-            } catch(Exception e) {
-                result="Engine offline - Start Termux";
+
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    busy = false;
+                    checkEngine();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+
+                    status.setText("Model import failed");
+
+                    bubble(
+                        "Import error: " + e.getMessage(),
+                        false
+                    );
+
+                    finishRequest();
+                });
             }
+        });
+    }
 
-            final String message=result;
+    private void checkEngine() {
+        if (busy) return;
 
-            runOnUiThread(() -> {
-                if(isDestroyed())return;
-                if(!busy)status.setText(message);
-                reconnect.setEnabled(!busy);
-            });
+        if (!ModelManager.exists(this)) {
+            engineReady = false;
+
+            status.setText(
+                "Offline setup - Import AI model"
+            );
+
+            reconnect.setText("Import model");
+            finishRequest();
+            return;
+        }
+
+        busy = true;
+        engineReady = false;
+
+        send.setEnabled(false);
+        reconnect.setEnabled(false);
+        clear.setEnabled(false);
+
+        status.setText("Starting native AI engine...");
+
+        worker.execute(() -> {
+            long started =
+                SystemClock.elapsedRealtime();
+
+            try {
+                StandaloneEngine.start(
+                    getApplicationContext()
+                );
+
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) {
+                        status.setText(
+                            "Running AI self-test..."
+                        );
+                    }
+                });
+
+                String test = StandaloneEngine.selfTest();
+
+                double seconds =
+                    (SystemClock.elapsedRealtime()
+                    - started) / 1000.0;
+
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+
+                    engineReady = true;
+
+                    reconnect.setText("Engine test");
+
+                    status.setText(String.format(
+                        java.util.Locale.UK,
+                        "Standalone AI - Ready | %.2fs",
+                        seconds
+                    ));
+
+                    if (!test.trim().equalsIgnoreCase(
+                            "ZEENA READY")) {
+                        bubble(
+                            "Engine loaded. Self-test "
+                            + "returned: " + test,
+                            false
+                        );
+                    }
+
+                    finishRequest();
+                });
+
+            } catch (Exception | LinkageError e) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+
+                    engineReady = false;
+                    reconnect.setText("Retry engine");
+                    status.setText("Engine startup failed");
+
+                    bubble(
+                        e.getClass().getSimpleName()
+                        + ": " + e.getMessage(),
+                        false
+                    );
+
+                    finishRequest();
+                });
+            }
         });
     }
 
     private void submit() {
         String value=input.getText().toString().trim();
         if(value.isEmpty()||busy)return;
+
+        if (!engineReady
+            && Intelligence.answer(this, value) == null) {
+            status.setText(
+                "Import or initialise the AI model first"
+            );
+            return;
+        }
 
         busy=true;
         send.setEnabled(false);
@@ -372,57 +479,17 @@ public class MainActivity extends Activity {
 
         worker.execute(() -> {
             try {
-                JSONArray messages=new JSONArray();
+                String answer =
+                    StandaloneEngine.respond(
+                        history, value
+                    );
 
-                messages.put(new JSONObject()
-                    .put("role","system")
-                    .put("content",
-                        "You are Zeena, a warm, confident, "
-                        +"helpful personal AI assistant "
-                        +"developed by MFdoomed. "
-                        +"Answer the exact question asked. "
-                        +"Be natural, accurate and concise. "
-                        +"Do not invent facts or capabilities. "
-                        +"Admit uncertainty when necessary. "
-                        +"Respect explicit user corrections. "
-                        +"Do not add unrelated calculations. "
-                        +"You have no live internet access. "
-                        +"Current device date and time: "
-                        +Intelligence.awareness()
-                    ));
-
-                int from=Math.max(0,history.length()-4);
-
-                for(int i=from;i<history.length();i++)
-                    messages.put(history.getJSONObject(i));
-
-                messages.put(new JSONObject()
-                    .put("role","user")
-                    .put("content",value+" /no_think"));
-
-                JSONObject body=new JSONObject()
-                    .put("messages",messages)
-                    .put("temperature",0.45)
-                    .put("max_tokens",128)
-                    .put("stream",false)
-                    .put("chat_template_kwargs",
-                        new JSONObject()
-                        .put("enable_thinking",false));
-
-                JSONObject response=new JSONObject(
-                    request("/v1/chat/completions",body)
-                );
-
-                String answer=response
-                    .getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .getString("content");
-
-                if(answer == null
-                    || answer.trim().isEmpty()
-                    || answer.trim().equals("null"))
-                    throw new IOException("Empty response");
+                if (answer == null
+                    || answer.trim().isEmpty()) {
+                    throw new IllegalStateException(
+                        "Empty AI response"
+                    );
+                }
 
                 double seconds=
                     (SystemClock.elapsedRealtime()-start)
@@ -447,7 +514,7 @@ public class MainActivity extends Activity {
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        "Ready | Response %.2fs",seconds
+                        "Standalone AI | Response %.2fs",seconds
                     ));
 
                     finishRequest();
@@ -463,7 +530,7 @@ public class MainActivity extends Activity {
                         +": "+e.getMessage()
                     );
 
-                    status.setText("Connection error");
+                    status.setText("Native inference error");
                     finishRequest();
                 });
             }
@@ -482,7 +549,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        worker.shutdownNow();
+        worker.shutdown();
         super.onDestroy();
     }
 }
