@@ -3,7 +3,7 @@ name: Build Zeena Android
 on:
   workflow_dispatch:
   push:
-    branches: [main, v0.6-standalone, v0.7-liquid-glass]
+    branches: [main, v0.6-standalone, v0.7-liquid-glass, v0.8-gemma]
 
 permissions:
   contents: read
@@ -69,8 +69,8 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/apk-info.txt"
-          grep "versionName='0.7-alpha1'" "$RUNNER_TEMP/apk-info.txt"
-          grep "versionCode='10'" "$RUNNER_TEMP/apk-info.txt"
+          grep "versionName='0.8-alpha1'" "$RUNNER_TEMP/apk-info.txt"
+          grep "versionCode='11'" "$RUNNER_TEMP/apk-info.txt"
           unzip -l "$APK" > "$RUNNER_TEMP/apk-files.txt"
           grep "lib/arm64-v8a/libzeena_native.so" "$RUNNER_TEMP/apk-files.txt"
           sha256sum "$APK"
@@ -79,7 +79,7 @@ jobs:
       - name: Upload Zeena APK
         uses: actions/upload-artifact@v4
         with:
-          name: Zeena-Mobile-V0.7-Alpha1
+          name: Zeena-Mobile-V0.8-Alpha1
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
