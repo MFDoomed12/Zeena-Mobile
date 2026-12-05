@@ -109,7 +109,7 @@ public final class CrystalSettings
     private void appearancePage(){
         addView(label("Appearance",20));
         addView(label(
-            "Accent colour (independent of character effects)",13
+            appearance.collection()==3?"Choose your Hashira":"Accent colour",13
         ));
 
         for(int row=0;row<2;row++) {
@@ -138,13 +138,13 @@ public final class CrystalSettings
                         appearance.accent()==colour);
 
                 swatch.setContentDescription(
-                    Appearance.NAMES[index]);
+                    (appearance.collection()==3?Nichirin.SHORT[index]:Appearance.NAMES[index]));
 
                 cell.addView(swatch,
                     new LayoutParams(dp(60),dp(60)));
 
                 TextView name=label(
-                    Appearance.NAMES[index],10
+                    (appearance.collection()==3?Nichirin.SHORT[index]:Appearance.NAMES[index]),10
                 );
 
                 name.setGravity(Gravity.CENTER);
@@ -169,6 +169,7 @@ public final class CrystalSettings
             addView(line,rowParams);
         }
 
+        if(appearance.collection()!=3){
         addView(label("Custom accent colour",15));
 
         LinearLayout custom =
@@ -211,6 +212,7 @@ public final class CrystalSettings
             rebuild();
         });
 
+        }
         addView(label("Glass material",18));
 
         TextView frostLabel = label(
@@ -268,7 +270,7 @@ public final class CrystalSettings
             Button b=new Button(getContext()); b.setAllCaps(false); b.setTextColor(Color.WHITE);
             b.setText((appearance.collection()==i?"Selected: ":"")+collections[i]);
             b.setBackground(appearance.glass(dp(18),dp(1),appearance.collection()==i));
-            b.setOnClickListener(v->{if(choice==3) appearance.demon(appearance.demon()); else appearance.collection(choice);refresh.run();rebuild();}); addView(b);
+            b.setOnClickListener(v->{appearance.collection(choice);refresh.run();rebuild();}); addView(b);
         }
         if(appearance.collection()==1) {
             Button variant=new Button(getContext()); variant.setAllCaps(false); variant.setTextColor(Color.WHITE);
@@ -289,13 +291,6 @@ public final class CrystalSettings
             awakening.setOnCheckedChangeListener((b,v)->{appearance.natureStartup(v);refresh.run();}); addView(awakening);
         }
         if(appearance.collection()==3){
-            addView(label("Choose a character — changes both effects and accent",14));
-            for(int i=0;i<Nichirin.NAMES.length;i++) {
-                final int character=i;
-                tile((appearance.demon()==i?"Selected: ":"")+Nichirin.NAMES[i]+" — "+Nichirin.STYLES[i],()->{
-                    appearance.demon(character);refresh.run();rebuild();
-                });
-            }
             slider("Effect opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }

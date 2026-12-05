@@ -35,6 +35,7 @@ public final class Appearance {
     }
 
     public int accent() {
+        if(collection()==3) return Color.parseColor(COLORS[selected()]);
         return Color.parseColor(
             prefs.getString("custom_accent",
                 COLORS[selected()])
@@ -139,19 +140,15 @@ public final class Appearance {
     }
 
     public int collection() { return Math.max(0,Math.min(3,prefs.getInt("eden_collection",0))); }
-    public void collection(int v) { prefs.edit().putInt("eden_collection",v).apply(); }
+    public void collection(int v) { SharedPreferences.Editor e=prefs.edit().putInt("eden_collection",v); if(v==3) e.remove("custom_accent"); e.apply(); }
     public int variant() { return Math.max(-1,Math.min(7,prefs.getInt("eden_variant",-1))); }
     public void variant(int v) { prefs.edit().putInt("eden_variant",v).apply(); }
     public int natureOpacity() { return Math.max(0,Math.min(100,prefs.getInt("eden_opacity",55))); }
     public void natureOpacity(int v) { prefs.edit().putInt("eden_opacity",v).apply(); }
     public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
     public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
-    public int demon() { return Math.max(0,Math.min(7,prefs.getInt("nichirin",0))); }
-    public void demon(int v) {
-        int k=Math.max(0,Math.min(7,v));
-        prefs.edit().putInt("nichirin",k).putInt("eden_collection",3)
-            .putInt("accent",Nichirin.ACCENTS[k]).remove("custom_accent").apply();
-    }
+    public int demon() { return selected(); }
+    public void demon(int v) { select(Math.max(0,Math.min(7,v))); collection(3); }
     public String edition() { return collection()==3?"DEMON SLAYER EDITION":collection()==1?"NATURE EDITION":"PERSONAL INTELLIGENCE"; }
     public int natureVariant() { return variant()<0?selected():variant(); }
     public int surface() {
