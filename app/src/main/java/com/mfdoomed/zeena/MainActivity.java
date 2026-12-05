@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8.3 | MFdoomed",10
+            "ZEENA MOBILE V0.8.4 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.8.3\n\n"
+            + "V0.8.4\n\n"
             + writer.toString();
 
         try {
@@ -786,7 +786,7 @@ public class MainActivity extends Activity {
 
         if(awakeningOrb!=null) {
             awakeningOrb.running(
-                foreground && startupActive && !busy);
+                foreground && startupActive);
         }
     }
 
@@ -807,7 +807,8 @@ public class MainActivity extends Activity {
         centre.setGravity(Gravity.CENTER);
 
         awakeningOrb=new LivingGlass(this,appearance);
-        awakeningOrb.thinking(true);
+        awakeningOrb.startupMode();
+        awakeningOrb.thinking(false);
 
         centre.addView(awakeningOrb,
             new LinearLayout.LayoutParams(
@@ -884,7 +885,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.8.3",10);
+            "MFDOOMED  ·  V0.8.4",10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1359,7 +1360,7 @@ public class MainActivity extends Activity {
             preferences,preferenceParams);
 
         TextView version = text(
-            "ZEENA MOBILE V0.8.3",11);
+            "ZEENA MOBILE V0.8.4",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -1920,14 +1921,11 @@ public class MainActivity extends Activity {
                         history, value, partial -> {
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
-                            reply.setText(
-                                    ResponseRenderer.prepare(partial)
-                                );
+                            InkReveal.update(reply, ResponseRenderer.prepare(partial), appearance, firstChunk[0]);
                             if(firstChunk[0]) {
                                 firstChunk[0]=false;
                                 GlassMotion.enter(reply,appearance);
                             }
-                            GlassMotion.shimmer(reply,appearance);
                             followResponse();
                         });
                     }
@@ -1947,7 +1945,9 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
+                    InkReveal.finish(reply);
                     renderer.render(reply, answer);
+                    if(firstChunk[0]) GlassMotion.enter(reply,appearance);
                     reply.setTextIsSelectable(true);
 
                     try {
@@ -1974,6 +1974,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
+                    InkReveal.finish(reply);
                     reply.setText(
                         "I couldn't complete that response.\n"
                         +e.getClass().getSimpleName()

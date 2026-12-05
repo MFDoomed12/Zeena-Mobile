@@ -29,7 +29,7 @@ public final class GlassMotion {
                 shimmer(w,a);
             } else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
                 w.animate().cancel();
-                if(allowed(w,a)) w.animate().scaleX(1).scaleY(1).setDuration(260)
+                if(allowed(w,a)) w.animate().scaleX(1).scaleY(1).setDuration(400)
                     .setInterpolator(new OvershootInterpolator(1.35f)).start();
                 else {w.setScaleX(1);w.setScaleY(1);}
             }
@@ -45,17 +45,16 @@ public final class GlassMotion {
     }
     static void pulse(View v,Appearance a) {
         if(!allowed(v,a)) return;
-        shimmer(v,a);
         v.animate().cancel();
-        v.setScaleY(1.018f);
+        v.setScaleY(1.035f);
         v.animate().scaleY(1).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
     }
     static void enter(View v,Appearance a) {
         if(!allowed(v,a)) return;
-        v.animate().cancel();v.setAlpha(.55f);v.setTranslationY(8*v.getResources().getDisplayMetrics().density);
-        v.setScaleX(.98f);v.setScaleY(.98f);
-        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(240)
-            .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        v.animate().cancel();v.setAlpha(.15f);v.setTranslationY(18*v.getResources().getDisplayMetrics().density);
+        v.setScaleX(.85f);v.setScaleY(.85f);
+        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(450)
+            .setInterpolator(new OvershootInterpolator(.65f)).start();
         shimmer(v,a);
     }
     static void visibility(View v,boolean show,Appearance a) {
@@ -79,20 +78,20 @@ public final class GlassMotion {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG); final RectF rect=new RectF();
         long start=-10000; int alpha=255;
         Rim(Appearance a,float radius,boolean active){this.a=a;this.radius=radius;base=a.glass(radius,1,active);}
-        void flash(){long now=SystemClock.uptimeMillis();if(now-start<360)return;start=now;invalidateSelf();}
+        void flash(){long now=SystemClock.uptimeMillis();if(now-start<8000)return;start=now;invalidateSelf();}
         @Override protected void onBoundsChange(Rect b){base.setBounds(b);}
         @Override public void draw(Canvas c){
             base.draw(c);long elapsed=SystemClock.uptimeMillis()-start;
-            if(elapsed>=360 || !a.motion())return;
+            if(elapsed>=8000 || !a.motion())return;
             Rect b=getBounds(); if(b.width()<3 || b.height()<3)return;
-            float p=elapsed/360f,x=b.left+b.width()*p;
+            float p=elapsed/8000f,x=b.left+b.width()*p;
             int tint=Appearance.mix(a.accent(),Color.WHITE,.55f);
-            int glow=(tint&0xffffff)|((int)(140*Math.sin(Math.PI*p))<<24);
+            int glow=(tint&0xffffff)|((int)(35*Math.sin(Math.PI*p))<<24);
             float spread=Math.max(1,b.width()*.28f);
             paint.setShader(new LinearGradient(x-spread,0,x+spread,0,new int[]{0,glow,0},null,Shader.TileMode.CLAMP));
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);paint.setAlpha(alpha);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1);paint.setAlpha(alpha);
             rect.set(b.left+1,b.top+1,b.right-1,b.bottom-1);c.drawRoundRect(rect,radius,radius,paint);
-            scheduleSelf(this::invalidateSelf,SystemClock.uptimeMillis()+33);
+            scheduleSelf(this::invalidateSelf,SystemClock.uptimeMillis()+67);
         }
         @Override public void setAlpha(int a){alpha=a;base.setAlpha(a);}
         @Override public void setColorFilter(ColorFilter f){base.setColorFilter(f);}

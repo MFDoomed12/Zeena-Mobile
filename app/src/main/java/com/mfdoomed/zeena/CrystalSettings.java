@@ -384,7 +384,7 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8.3",12));
+        addView(label("Zeena Mobile V0.8.4",12));
         GlassMotion.bindTree(this,appearance);
     }
 }

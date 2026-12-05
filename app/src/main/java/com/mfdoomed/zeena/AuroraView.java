@@ -1,4 +1,3 @@
-
 package com.mfdoomed.zeena;
 
 import android.content.Context;
@@ -68,7 +67,7 @@ public final class AuroraView extends View {
         boolean running,boolean busy,
         boolean focus,boolean startup
     ) {
-        if(!running || busy) flow.pause();
+        if(!running || (busy && !startup)) flow.pause();
 
         this.running=running;
         this.busy=busy;
@@ -173,11 +172,11 @@ public final class AuroraView extends View {
 
         boolean motion=appearance.motion()
             && appearance.auroraMotion()
-            && running && !busy && fps>0;
+            && running && (!busy || startup) && fps>0;
 
         if(focus) fps=Math.min(fps,15);
 
-        if(startup) fps=Math.min(fps,30);
+        if(startup) fps=Math.min(fps,15);
 
         frozenTime=flow.update(
             motion,appearance.auroraSpeed()/50f);

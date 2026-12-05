@@ -1,4 +1,3 @@
-
 package com.mfdoomed.zeena;
 
 import android.content.Context;
@@ -17,6 +16,8 @@ public final class LivingGlass extends View {
 
     private final FlowClock flow=new FlowClock();
     private boolean thinking=false;
+    private boolean startupMode=false;
+    public void startupMode() { startupMode=true; }
     private boolean running=true;
 
     private int cachedAccent=0;
@@ -131,6 +132,7 @@ public final class LivingGlass extends View {
         prepareShaders();
 
         int fps=Velocity.fps(getContext(),appearance);
+        if(startupMode) fps=Math.min(fps,15);
 
         boolean animate=appearance.motion()
             && running && !thinking && fps>0;
