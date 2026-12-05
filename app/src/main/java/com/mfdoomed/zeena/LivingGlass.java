@@ -8,6 +8,10 @@ import android.view.View;
 public final class LivingGlass extends View {
 
     private final Appearance appearance;
+    private final FramePacer pacer=new FramePacer(this);
+    private final float[] xs=new float[64],ys=new float[64];
+    private boolean initialising;
+    public void initialising(boolean value){if(initialising!=value){initialising=value;invalidate();}}
     private final Paint paint =
         new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -42,7 +46,7 @@ public final class LivingGlass extends View {
 
         thinking=value;
 
-        if(value) flow.pause();
+        if(value){flow.pause();pacer.stop();}
 
         invalidate();
     }
@@ -52,7 +56,7 @@ public final class LivingGlass extends View {
 
         running=value;
 
-        if(!value) flow.pause();
+        if(!value){flow.pause();pacer.stop();}
 
         invalidate();
     }
@@ -134,7 +138,7 @@ public final class LivingGlass extends View {
         int fps=Velocity.fps(getContext(),appearance);
         if(startupMode) fps=Velocity.startupFps(getContext(),appearance);
 
-        boolean animate=appearance.motion()
+        boolean animate=Velocity.motionRequested(appearance)
             && running && !thinking && fps>0;
 
         double t=flow.update(animate,1f);
@@ -146,7 +150,7 @@ public final class LivingGlass extends View {
 
         float wave=.062f;
 
-        if(appearance.motion()) {
+        if(Velocity.motionRequested(appearance)) {
             cx+=(float)Math.sin(t*.7)*r*.045f;
             cy+=(float)Math.sin(t*.95)*r*.075f;
             r*=1f+(float)Math.sin(t*1.2)*.025f;
@@ -164,9 +168,9 @@ public final class LivingGlass extends View {
 
         shape.reset();
 
-        int points=startupMode?32:64;
+        int points=startupMode?(initialising?24:32):48;
 
-        for(int i=0;i<=points;i++) {
+        for(int i=0;i<points;i++) {
 
             double a=i*Math.PI*2/points;
 
@@ -178,18 +182,19 @@ public final class LivingGlass extends View {
             float x=(float)(Math.cos(a)*d);
             float y=(float)(Math.sin(a)*d);
 
-            if(i==0) shape.moveTo(x,y);
-            else shape.lineTo(x,y);
+            xs[i]=x;ys[i]=y;
         }
-
+        shape.moveTo((xs[points-1]+xs[0])*.5f,(ys[points-1]+ys[0])*.5f);
+        for(int i=0;i<points;i++){
+            int next=(i+1)%points;
+            shape.quadTo(xs[i],ys[i],(xs[i]+xs[next])*.5f,(ys[i]+ys[next])*.5f);
+        }
         shape.close();
 
         paint.setShader(membrane);
         canvas.drawPath(shape,paint);
 
-        canvas.save();
-        canvas.clipPath(shape);
-
+        // Draw the reflection directly into the path instead of clipping a rectangle.
         matrix.reset();
         matrix.setScale(.85f,.85f);
         matrix.postTranslate(
@@ -200,11 +205,12 @@ public final class LivingGlass extends View {
         reflection.setLocalMatrix(matrix);
 
         paint.setShader(reflection);
-        canvas.drawRect(-1.5f,-1.5f,1.5f,1.5f,paint);
+        canvas.drawPath(shape,paint);
 
         paint.setShader(null);
         paint.setColor(Color.argb(105,255,255,255));
 
+        if(!initialising){
         canvas.save();
         canvas.translate(-.35f,-.59f);
         canvas.rotate(-30f+(float)Math.sin(t*.5)*8f);
@@ -213,7 +219,7 @@ public final class LivingGlass extends View {
             -.29f,-.045f,.29f,.045f,paint);
 
         canvas.restore();
-        canvas.restore();
+        }
 
         paint.setShader(rim);
         paint.setStyle(Paint.Style.STROKE);
@@ -226,11 +232,9 @@ public final class LivingGlass extends View {
 
         canvas.restore();
 
-        if(animate && isShown()) {
-            if(fps>=60) postInvalidateOnAnimation();
-            else postOnAnimationDelayed(this::invalidate, Math.max(0,1000/Math.max(1,fps)-16));
-        } else if(running && !thinking && appearance.motion() && fps==0 && isShown()) {
-            postInvalidateDelayed(2000);
-        }
+        if(animate)pacer.request(fps);
+        else if(running && !thinking && Velocity.motionRequested(appearance) && fps==0)pacer.recovery();
+        else pacer.stop();
     }
+    @Override protected void onDetachedFromWindow(){pacer.stop();super.onDetachedFromWindow();}
 }

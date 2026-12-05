@@ -11,13 +11,13 @@ import java.util.function.BooleanSupplier;
 import java.nio.charset.StandardCharsets;
 
 public final class Listen {
- private final Activity a; private final Appearance appearance; private final EditText input; private final BooleanSupplier blocked;
+ private final Activity a; private final Appearance appearance; private final EditText input; private final BooleanSupplier blocked;private final Runnable stateChanged;
  private volatile boolean stop,cancelled,active; private LinearLayout panel; private final LinearLayout composer; private android.view.View[] hidden; private int[] visibility; private Button done;
  boolean recording(){return panel!=null;}
  private final File model;
  private String draft=""; private boolean inputEnabled;
  private static native byte[] decode(String path,short[] audio);
- Listen(Activity a,Appearance appearance,EditText input,LinearLayout composer,BooleanSupplier blocked){this.a=a;this.appearance=appearance;this.input=input;this.composer=composer;this.blocked=blocked;model=new File(a.getFilesDir(),"whisper-tiny.en.bin");}
+ Listen(Activity a,Appearance appearance,EditText input,LinearLayout composer,BooleanSupplier blocked,Runnable stateChanged){this.a=a;this.appearance=appearance;this.input=input;this.composer=composer;this.blocked=blocked;this.stateChanged=stateChanged;model=new File(a.getFilesDir(),"whisper-tiny.en.bin");}
  boolean active(){return active;}
  void toast(String s){Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
  void pick(){if(active)return;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{a.startActivityForResult(i,604);}catch(Exception e){toast("File picker unavailable");}}
@@ -27,29 +27,46 @@ public final class Listen {
  try(DataInputStream check=new DataInputStream(new FileInputStream(tmp))){if(check.readInt()!=0x6c6d6767)throw new IOException("Not a Whisper GGML model");}
  if(!tmp.renameTo(model))throw new IOException("Cannot save model");msg="Speech model imported";
  }catch(Exception e){msg="Speech import failed: "+e.getMessage();}finally{tmp.delete();}final String m=msg;a.runOnUiThread(()->{active=false;if(!a.isDestroyed())toast(m);});}).start();}
- void open(){if(active||blocked.getAsBoolean())return;if(!model.isFile()){new AlertDialog.Builder(a).setTitle("Project Listen").setMessage("Import the Whisper Tiny English GGML model first.").setPositiveButton("Import",(d,w)->pick()).setNegativeButton("Cancel",null).show();return;}
+ void open(){if(active||blocked.getAsBoolean())return;if(!model.isFile()){GlassMotion.dialog(a,appearance).setTitle("Project Listen").setMessage("Import the Whisper Tiny English GGML model first.").setPositiveButton("Import",(d,w)->pick()).setNegativeButton("Cancel",null).show();return;}
  if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},605);return;}
  active=true;stop=false;cancelled=false;
  draft=input.getText().toString();inputEnabled=input.isEnabled();hideComposer();input.setEnabled(false);
- panel=new LinearLayout(a);panel.setGravity(android.view.Gravity.CENTER_VERTICAL);
- Button cancelButton=control("×","Cancel recording");done=control("✓","Finish recording");
+ android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE);
+ if(im!=null)im.hideSoftInputFromWindow(input.getWindowToken(),0);input.clearFocus();
+ panel=new LinearLayout(a);panel.setGravity(android.view.Gravity.CENTER_VERTICAL);panel.setPadding(dp(6),dp(6),dp(6),dp(6));GlassMotion.material(panel,appearance,26,false);
+ Button cancelButton=control("close","Cancel recording");done=control("check","Finish recording");
  LinearLayout centre=new LinearLayout(a);centre.setOrientation(1);centre.setGravity(android.view.Gravity.CENTER);
- TextView label=new TextView(a);label.setTextColor(android.graphics.Color.WHITE);label.setTextSize(12);label.setGravity(android.view.Gravity.CENTER);label.setText("Listening…");centre.addView(label);
- Wave meter=new Wave();centre.addView(meter,new LinearLayout.LayoutParams(-1,dp(28)));
+ TextView label=new TextView(a);label.setTextColor(appearance.controlAccent());label.setTextSize(12);label.setGravity(android.view.Gravity.CENTER);label.setText("Listening…");centre.addView(label);
+ Wave meter=new Wave();centre.addView(meter,new LinearLayout.LayoutParams(-1,dp(34)));
  panel.addView(cancelButton,new LinearLayout.LayoutParams(dp(44),dp(44)));panel.addView(centre,new LinearLayout.LayoutParams(0,-2,1));panel.addView(done,new LinearLayout.LayoutParams(dp(44),dp(44)));
- composer.addView(panel,new LinearLayout.LayoutParams(0,-2,1));cancelButton.setOnClickListener(v->cancel());done.setOnClickListener(v->{stop=true;label.setText("Transcribing…");done.setEnabled(false);});
- if(appearance.motion()){panel.setAlpha(0);panel.animate().alpha(1).setDuration(180).start();}
+ LinearLayout parent=(LinearLayout)composer.getParent();LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-1,-2);layout.bottomMargin=dp(6);
+ parent.addView(panel,parent.indexOfChild(composer),layout);stateChanged.run();cancelButton.setOnClickListener(v->cancel());done.setOnClickListener(v->{stop=true;label.setText("Transcribing…");done.setEnabled(false);});
+ if(GlassMotion.canAnimate(a,appearance)){panel.setAlpha(0);panel.setTranslationY(dp(8));panel.animate().setStartDelay(0).alpha(1).translationY(0).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();}
  new Thread(()->record(label,meter)).start();}
  private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
- private Button control(String text,String desc){Button b=new Button(a);b.setText(text);b.setContentDescription(desc);b.setTextColor(android.graphics.Color.WHITE);b.setTextSize(22);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setBackground(appearance.glass(dp(22),dp(1),true));GlassMotion.bind(b,appearance);return b;}
+ private Button control(String symbol,String desc){CrystalIcon b=new CrystalIcon(a,appearance,symbol);b.setContentDescription(desc);b.setBackground(appearance.glass(dp(22),dp(1),true));GlassMotion.bind(b,appearance);return b;}
  private void hideComposer(){int n=composer.getChildCount();hidden=new android.view.View[n];visibility=new int[n];for(int i=0;i<n;i++){hidden[i]=composer.getChildAt(i);visibility[i]=hidden[i].getVisibility();if(hidden[i]!=input)hidden[i].setVisibility(android.view.View.GONE);} }
- private void restore(){if(panel!=null){composer.removeView(panel);panel=null;}if(hidden!=null){for(int i=0;i<hidden.length;i++)hidden[i].setVisibility(visibility[i]);hidden=null;}done=null;input.setEnabled(inputEnabled);}
+ private void restore(){if(panel!=null){panel.animate().cancel();android.view.ViewParent p=panel.getParent();if(p instanceof android.view.ViewGroup)((android.view.ViewGroup)p).removeView(panel);panel=null;}if(hidden!=null){for(int i=0;i<hidden.length;i++)hidden[i].setVisibility(visibility[i]);hidden=null;}done=null;input.setEnabled(inputEnabled);stateChanged.run();}
  void cancel(){cancelled=true;stop=true;if(panel!=null){input.setText(draft);input.setSelection(input.length());restore();}}
  private final class Wave extends android.view.View {
-  private final android.graphics.Paint paint=new android.graphics.Paint(3);private final float[] bars=new float[25];
+  private final android.graphics.Paint paint=new android.graphics.Paint(3);
+  private final float[] from=new float[25],target=new float[25];private long updated;
+  private final FramePacer pacer=new FramePacer(this);
   Wave(){super(a);setContentDescription("Microphone audio level");}
-  void setProgress(float level){System.arraycopy(bars,1,bars,0,bars.length-1);bars[bars.length-1]=Math.max(0f,Math.min(1f,level));postInvalidateOnAnimation();}
-  protected void onDraw(android.graphics.Canvas c){super.onDraw(c);paint.setColor(appearance.accent());float w=getWidth()/(float)bars.length,mid=getHeight()/2f;for(int i=0;i<bars.length;i++){float h=Math.max(dp(2),bars[i]*mid*.9f);c.drawRoundRect(i*w+w*.25f,mid-h,i*w+w*.75f,mid+h,w*.25f,w*.25f,paint);}}
+  private float fraction(long now){return Math.max(0,Math.min(1,(now-updated)/100f));}
+  void setProgress(float level){
+   if(!isAttachedToWindow())return;
+   long now=android.os.SystemClock.uptimeMillis();float t=Velocity.fps(a,appearance)>0?fraction(now):1f;
+   for(int i=0;i<from.length;i++)from[i]+= (target[i]-from[i])*t;
+   System.arraycopy(target,1,target,0,target.length-1);target[target.length-1]=Math.max(0f,Math.min(1f,level));updated=now;invalidate();
+  }
+  @Override protected void onDraw(android.graphics.Canvas c){
+   super.onDraw(c);int fps=Velocity.fps(a,appearance);float t=fps>0?fraction(android.os.SystemClock.uptimeMillis()):1f;
+   paint.setColor(appearance.controlAccent());float w=getWidth()/(float)target.length,mid=getHeight()/2f;
+   for(int i=0;i<target.length;i++){float value=from[i]+(target[i]-from[i])*t;float h=Math.max(dp(1),value*mid*.92f);paint.setAlpha(Math.round(105+150*value));c.drawRoundRect(i*w+w*.24f,mid-h,i*w+w*.76f,mid+h,w*.26f,w*.26f,paint);}
+   if(t<1 && fps>0)pacer.request(fps);else pacer.stop();
+  }
+  @Override protected void onDetachedFromWindow(){pacer.stop();super.onDetachedFromWindow();}
  }
  private void preview(String text){if(cancelled||stop||a.isDestroyed()||panel==null||text.isEmpty())return;input.setText(draft.isEmpty()?text:draft+" "+text);input.setSelection(input.length());}
  private String transcribe(short[] samples)throws IOException{System.loadLibrary("zeena_speech");byte[] bytes=decode(model.getAbsolutePath(),samples);if(bytes==null)throw new IOException("Whisper could not decode audio or load model");return new String(bytes,StandardCharsets.UTF_8).trim();}
@@ -62,5 +79,5 @@ public final class Listen {
  while(!stop && used+chunk.length<=data.length){int n=r.read(chunk,0,chunk.length);if(n<=0)throw new IOException("Microphone read failed");System.arraycopy(chunk,0,data,used,n);used+=n;double sum=0;for(int j=0;j<n;j++)sum+=(double)chunk[j]*chunk[j];double rms=Math.sqrt(sum/n);if(rms>450){speech=true;silent=0;}else silent+=n;peak=Math.max(500,Math.max(rms,peak*.97));float level=(float)Math.min(1,Math.log1p(rms/80)/Math.log1p(peak/80));a.runOnUiThread(()->{if(!cancelled)meter.setProgress(level);});if(speech && used>=32000 && used-lastPreview>=32000 && (partial==null||partial.isDone())){lastPreview=used;short[] snapshot=Arrays.copyOf(data,used);partial=decoder.submit(()->{try{String text=transcribe(snapshot);a.runOnUiThread(()->preview(text));}catch(Exception|LinkageError ignored){}});}if(speech&&silent>=24000)break;if(!speech&&used>=160000)break;}
  r.stop();r.release();r=null;if(!cancelled&&speech){a.runOnUiThread(()->{label.setText("Transcribing…");if(done!=null)done.setEnabled(false);});stop=true;if(partial!=null)partial.get();if(!cancelled)result=transcribe(Arrays.copyOf(data,used));}else if(!cancelled)error="No speech detected";
  }catch(Exception|LinkageError e){error="Speech recognition failed: "+e.getMessage();}finally{decoder.shutdown();if(partial!=null){try{partial.get();}catch(Exception ignored){}}if(r!=null){try{r.stop();}catch(Exception ignored){}r.release();}}
- final String text=result,err=error;a.runOnUiThread(()->{active=false;if(cancelled||a.isDestroyed())return;restore();input.setText(draft);input.setSelection(input.length());if(err!=null){toast(err);return;}if(text.isEmpty()){toast("No words recognised");return;}String prior=input.getText().toString();input.setText(prior.isEmpty()?text:prior+" "+text);input.setSelection(input.length());});}
+ final String text=result,err=error;a.runOnUiThread(()->{active=false;if(a.isDestroyed())return;if(cancelled){stateChanged.run();return;}restore();input.setText(draft);input.setSelection(input.length());if(err!=null){toast(err);return;}if(text.isEmpty()){toast("No words recognised");return;}String prior=input.getText().toString();input.setText(prior.isEmpty()?text:prior+" "+text);input.setSelection(input.length());});}
 }

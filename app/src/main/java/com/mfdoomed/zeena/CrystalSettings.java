@@ -101,6 +101,7 @@ public final class CrystalSettings
             tile("‹ Back to settings",()->open(0));
             switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;}
         }
+        GlassMotion.styleControls(this,appearance);
         GlassMotion.bindTree(this,appearance);
     }
     private int page=0;
@@ -280,7 +281,7 @@ public final class CrystalSettings
             variant.setOnClickListener(v->{
                 String[] options=new String[names.length+1]; options[0]="Automatic (match accent)";
                 System.arraycopy(names,0,options,1,names.length);
-                new android.app.AlertDialog.Builder(getContext()).setTitle("Nature variant")
+                GlassMotion.dialog(getContext(),appearance).setTitle("Nature variant")
                     .setSingleChoiceItems(options,appearance.variant()+1,(dialog,index)->{
                         appearance.variant(index-1);dialog.dismiss();refresh.run();rebuild();
                     }).setNegativeButton("Cancel",null).show();
@@ -305,7 +306,7 @@ public final class CrystalSettings
                 rebuild();
             });
 
-            tile("Position · "+new String[]{"Left","Centre","Right"}[appearance.outlinePosition()],()->new android.app.AlertDialog.Builder(getContext()).setTitle("Outline position").setSingleChoiceItems(new String[]{"Left","Centre","Right"},appearance.outlinePosition(),(d,i)->{appearance.outlinePosition(i);d.dismiss();refresh.run();rebuild();}).show());
+            tile("Position · "+new String[]{"Left","Centre","Right"}[appearance.outlinePosition()],()->GlassMotion.dialog(getContext(),appearance).setTitle("Outline position").setSingleChoiceItems(new String[]{"Left","Centre","Right"},appearance.outlinePosition(),(d,i)->{appearance.outlinePosition(i);d.dismiss();refresh.run();rebuild();}).show());
             Switch breathe=new Switch(getContext());breathe.setText("Breathing glow");breathe.setTextColor(Color.WHITE);breathe.setChecked(appearance.outlineBreathing());breathe.setOnCheckedChangeListener((v,on)->{appearance.outlineBreathing(on);refresh.run();});addView(breathe);
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }
@@ -400,7 +401,7 @@ public final class CrystalSettings
         addView(label("Motion",18));
         String[] speeds={"Instant","Fast","Natural","Relaxed"};
         tile("Response writing speed · "+speeds[appearance.writingSpeed()],()->
-            new android.app.AlertDialog.Builder(getContext()).setTitle("Response writing speed")
+            GlassMotion.dialog(getContext(),appearance).setTitle("Response writing speed")
             .setSingleChoiceItems(speeds,appearance.writingSpeed(),(dialog,i)->{
                 appearance.writingSpeed(i);dialog.dismiss();rebuild();
             }).show());
@@ -465,8 +466,8 @@ public final class CrystalSettings
         addView(label("About Zeena",25));
         String version="0.9.2";try{version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName;}catch(Exception ignored){}
         addView(label("Zeena Mobile V"+version+" · MFdoomed",18));addView(label("Local intelligence · Android",14));
-        String[] names={"V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
-        String[] changes={"Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        String[] names={"V0.9.9.1 — Perfection","V0.9.8.2 — Resonance II","V0.9.8.1 — Resonance","V0.9.8 — Listen","V0.9.7.2 — Flow","V0.9.7.1 — Clarity","V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Frame pacing, unified controls, portrait caching and smoother writing/voice presentation.","Incremental speech transcription and cinematic startup.","Inline microphone interface and spelling context.","Offline Whisper speech input.","Adaptive startup scheduling and transition.","Character reveal and Markdown preview improvements.","Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
         for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }

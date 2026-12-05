@@ -9,6 +9,7 @@ import java.util.Random;
 public final class AuroraView extends View {
 
     private final Appearance appearance;
+    private final FramePacer pacer=new FramePacer(this);
     private final Paint paint =
         new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -104,7 +105,7 @@ public final class AuroraView extends View {
         boolean running,boolean busy,
         boolean focus,boolean startup
     ) {
-        if(!running || (busy && !startup)) flow.pause();
+        if(!running || (busy && !startup)){flow.pause();pacer.stop();}
 
         this.running=running;
         this.busy=busy;
@@ -209,7 +210,7 @@ public final class AuroraView extends View {
             getContext(),appearance);
 
         if(startup) fps=Velocity.startupFps(getContext(),appearance);
-        boolean motion=appearance.motion()
+        boolean motion=Velocity.motionRequested(appearance)
             && appearance.auroraMotion()
             && running && (!busy || startup) && fps>0;
 
@@ -263,23 +264,15 @@ public final class AuroraView extends View {
             atmosphereCache,null,
             bitmapBounds,paint);
 
-        // Only Ultra Visuals renders moving gradients.
-        // Never do this during inference or thermal limits.
+        // Keep the cached atmosphere and drift one soft light over it in Ultra.
+        // No full-screen intermediate layer or three live gradients per frame.
         if(motion && !startup && fps>=60 && Velocity.richLighting(getContext(),appearance)) {
-
-            int alpha=(int)(255*flow.energy());
-
-            if(alpha>=250) {
-                drawLighting(canvas,w,h,t);
-            } else if(alpha>0) {
-
-                int layer=canvas.saveLayerAlpha(
-                    0,0,w,h,alpha);
-
-                drawLighting(canvas,w,h,t);
-
-                canvas.restoreToCount(layer);
-            }
+            float r=Math.max(w,h)*.6f;
+            matrix.setScale(r,r);
+            matrix.postTranslate(w*(.5f+.35f*(float)Math.sin(t*.16)),h*(.5f+.35f*(float)Math.cos(t*.12)));
+            light.setLocalMatrix(matrix);paint.setShader(light);
+            paint.setAlpha(Math.round(75*flow.energy()));canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(null);paint.setAlpha(255);
         }
 
         float density=getResources()
@@ -289,9 +282,11 @@ public final class AuroraView extends View {
             getContext(),appearance,
             startup?(busy?3:6):appearance.particles());
 
-        // Inference uses only the cached atmospheric lighting.
-        // Restore full artwork and particles when the request finishes.
-        if(busy && !startup) return;
+        // Static dimmed character remains visible during inference. No moving particles.
+        if(busy && !startup){
+            if(appearance.collection()==3)outline.draw(canvas,getContext(),appearance,w,h,t,true);
+            pacer.stop();return;
+        }
 
         int color=Appearance.mix(
             appearance.accent(),Color.WHITE,.55f);
@@ -390,15 +385,10 @@ public final class AuroraView extends View {
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
 
-        if(motion) Velocity.frame();
-        if(motion && isShown()) {
-
-            long delay=Math.max(16,1000/Math.max(1,fps));
-
-            if(fps>=60) postInvalidateOnAnimation();
-            else postOnAnimationDelayed(this::invalidate, Math.max(0,delay-16));
-        } else if(running && appearance.motion() && fps==0 && isShown()) {
-            postInvalidateDelayed(2000);
-        }
+        if(motion){Velocity.frame();pacer.request(fps);}
+        else if(running && Velocity.motionRequested(appearance) && appearance.auroraMotion() && fps==0)pacer.recovery();
+        else pacer.stop();
     }
+    public void refreshAssets(){outline.invalidateAssets();invalidate();}
+    @Override protected void onDetachedFromWindow(){pacer.stop();super.onDetachedFromWindow();}
 }

@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private AuroraView aurora;
 
     private FrameLayout awakening;
+    private FrameLayout transitionOverlay;
     private LivingGlass awakeningOrb;
     private TextView awakeningStatus;
     private Button awakeningRetry;
@@ -91,13 +92,13 @@ public class MainActivity extends Activity {
         int shown=0;
         long last=0;
         double credit=0;
-        boolean complete=false,scheduled=false;
+        boolean complete=false,scheduled=false,dirty=false;
         Runnable done;
         FluidWriter(TextView v){view=v;}
         void offer(String text){
             if(complete || writing!=this || isDestroyed())return;
             target=text;
-            formatted=renderer.preview(text);
+            formatted=renderer.preview(text);dirty=true;
             shown=Math.min(shown,formatted.length());
             schedule();
         }
@@ -111,12 +112,12 @@ public class MainActivity extends Activity {
             int mode=appearance.writingSpeed();
             double rate=mode==1?90:mode==2?45:22;
             if(complete)rate=Math.max(rate,(formatted.length()-shown)/12.0);
-            credit+=Math.min(50,Math.max(1,now-last))*rate/1000.0;last=now;
+            credit+=Math.min(100,Math.max(1,now-last))*rate/1000.0;last=now;
             int step=(int)credit;credit-=step;
-            if(!foreground || !view.isShown() || mode==0 || !appearance.motion() || !android.animation.ValueAnimator.areAnimatorsEnabled())step=formatted.length();
+            if(!foreground || !view.isShown() || mode==0 || Velocity.fps(MainActivity.this,appearance)==0)step=formatted.length();
             int end=shown;
             while(step-->0 && end<formatted.length())end+=Character.charCount(Character.codePointAt(formatted,end));
-            if(end>shown){InkReveal.update(view,formatted.subSequence(0,end),appearance,shown==0);shown=end;followResponse();}
+            if(end>shown || (dirty && end>0)){InkReveal.update(view,formatted.subSequence(0,end),appearance,shown==0);shown=end;dirty=false;followResponse();}
             if(complete && shown>=formatted.length()){
                 InkReveal.finish(view);renderer.render(view,target);view.setTextIsSelectable(true);
                 writing=null;if(done!=null)done.run();return;
@@ -288,7 +289,7 @@ public class MainActivity extends Activity {
         composer.addView(input,
             new LinearLayout.LayoutParams(0,-2,1));
 
-        listen=new Listen(this,appearance,input,composer,()->busy || startupActive || settingsOpen || navigationOpen || !foreground);
+        listen=new Listen(this,appearance,input,composer,()->busy || startupActive || settingsOpen || navigationOpen || !foreground,this::updateGraphics);
         mic=iconButton("mic","Speak to Zeena");
         mic.setOnClickListener(v->listen.open());
         LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(44),dp(44));
@@ -307,9 +308,11 @@ public class MainActivity extends Activity {
         root.addView(composer);
         GlassMotion.material(composer,appearance,26,false);
         input.addTextChangedListener(new android.text.TextWatcher() {
+            int lastLines=1;
             public void beforeTextChanged(CharSequence s,int a,int c,int f) {}
             public void onTextChanged(CharSequence s,int a,int b,int c) {
-                if(c>0 && !busy && input.getLineCount()>1) GlassMotion.pulse(composer,appearance);
+                int lines=input.getLineCount();
+                if(c>0 && !busy && !listen.recording() && lines>lastLines && lines>1)GlassMotion.pulse(composer,appearance);lastLines=lines;
             }
             public void afterTextChanged(android.text.Editable e) {}
         });
@@ -805,17 +808,18 @@ public class MainActivity extends Activity {
 
     private void updateGraphics() {
 
+        boolean listening=listen!=null && listen.recording();
         if(aurora!=null) {
             aurora.state(
                 foreground,busy,
-                focusMode || keyboardVisible,
+                focusMode || keyboardVisible || settingsOpen || navigationOpen || listening,
                 startupActive);
         }
 
         if(orb!=null) {
             orb.running(
                 foreground &&
-                !busy &&
+                !busy && !listening &&
                 !focusMode &&
                 !settingsOpen &&
                 !navigationOpen &&
@@ -823,6 +827,7 @@ public class MainActivity extends Activity {
         }
 
         if(awakeningOrb!=null) {
+            awakeningOrb.initialising(busy);
             awakeningOrb.running(
                 foreground && startupActive);
         }
@@ -949,11 +954,11 @@ public class MainActivity extends Activity {
         updateSafeArea();
         updateGraphics();
 
-        if(appearance.motion()) {
+        if(GlassMotion.canAnimate(this,appearance)) {
 
             centre.setAlpha(0f);
 
-            centre.animate().alpha(1f)
+            centre.animate().setStartDelay(0).alpha(1f)
                 .setDuration(350).start();
         }
     }
@@ -1012,7 +1017,9 @@ public class MainActivity extends Activity {
         updateGraphics();
         updateSafeArea();
 
-        if(appearance.motion() && Velocity.startupFps(this,appearance)>0) {
+        if(GlassMotion.canAnimate(this,appearance) && Velocity.startupFps(this,appearance)>0 && foreground) {
+            transitionOverlay=old;
+            root.animate().cancel();
             root.setAlpha(0f);
             root.setTranslationY(dp(20));
             root.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(1080)
@@ -1022,18 +1029,25 @@ public class MainActivity extends Activity {
                 oldOrb.getLocationInWindow(from);
                 orb.getLocationInWindow(to);
                 float scale=orb.getWidth()>0 && oldOrb.getWidth()>0?(float)orb.getWidth()/oldOrb.getWidth():.5f;
-                oldOrb.animate().translationX(to[0]+orb.getWidth()/2f-from[0]-oldOrb.getWidth()/2f)
-                    .translationY(to[1]+orb.getHeight()/2f-from[1]-oldOrb.getHeight()/2f)
+                oldOrb.animate().setStartDelay(0).translationX(to[0]+orb.getWidth()/2f-from[0]-oldOrb.getWidth()/2f)
+                    .translationY(to[1]-root.getTranslationY()+orb.getHeight()/2f-from[1]-oldOrb.getHeight()/2f)
                     .scaleX(scale).scaleY(scale).setDuration(1200)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
             }
-            old.animate().alpha(0f).setDuration(1200)
-                .withEndAction(()->stage.removeView(old)).start();
+            old.animate().setStartDelay(0).alpha(0f).setDuration(1200)
+                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction(()->finishStartupTransition(old)).start();
         } else {
             stage.removeView(old);
         }
 
         followResponse();
+    }
+
+    private void finishStartupTransition(FrameLayout old){
+        if(transitionOverlay!=old)return;
+        transitionOverlay=null;old.animate().cancel();stage.removeView(old);
+        root.animate().cancel();root.setAlpha(1f);root.setTranslationY(0f);
     }
 
     private TextView bubble(String value, boolean user) {
@@ -1112,12 +1126,12 @@ public class MainActivity extends Activity {
 
         applyAppearance();
 
-        if(appearance.motion()) {
+        if(GlassMotion.canAnimate(this,appearance)) {
             View target=settingsOpen
                 ? settingsScroll : scroll;
 
-            target.setAlpha(0f);
-            target.animate()
+            target.animate().cancel();target.setAlpha(0f);
+            target.animate().setStartDelay(0)
                 .alpha(1f)
                 .setDuration(240)
                 .start();
@@ -1128,8 +1142,9 @@ public class MainActivity extends Activity {
 
         updateGraphics();
 
-        if(aurora!=null) aurora.invalidate();
-
+        if(aurora!=null) aurora.refreshAssets();
+        if(transitionOverlay!=null && !GlassMotion.canAnimate(this,appearance))finishStartupTransition(transitionOverlay);
+        input.setHighlightColor((appearance.controlAccent()&0xffffff)|0x66000000);
         menuButton.invalidate();
         settingsButton.invalidate();
         send.invalidate();
@@ -1207,6 +1222,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         foreground=false;
+        if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();
         updateGraphics();
         if(orb!=null) orb.running(false);
@@ -1459,6 +1475,7 @@ public class MainActivity extends Activity {
         });
 
         updateSafeArea();
+        root.animate().cancel();root.setAlpha(1f);root.setTranslationY(0f);
         root.setVisibility(View.INVISIBLE);
 
         stage.addView(navigation,
@@ -1467,12 +1484,12 @@ public class MainActivity extends Activity {
         root.setImportantForAccessibility(
             View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
-        if(appearance.motion()) {
+        if(GlassMotion.canAnimate(this,appearance)) {
 
             navigation.setAlpha(0f);
             navigation.setTranslationX(-dp(24));
 
-            navigation.animate()
+            navigation.animate().setStartDelay(0)
                 .alpha(1f)
                 .translationX(0)
                 .setDuration(300)
@@ -1507,9 +1524,9 @@ public class MainActivity extends Activity {
         old.animate().cancel();
         old.setClickable(false);
 
-        if(appearance.motion()) {
+        if(GlassMotion.canAnimate(this,appearance)) {
 
-            old.animate()
+            old.animate().setStartDelay(0)
                 .alpha(0f)
                 .translationX(-dp(24))
                 .setDuration(220)
@@ -1522,7 +1539,7 @@ public class MainActivity extends Activity {
                     root.setVisibility(View.VISIBLE);
                     root.setAlpha(0f);
 
-                    root.animate()
+                    root.animate().setStartDelay(0)
                         .alpha(1f)
                         .setDuration(200)
                         .start();
@@ -1618,7 +1635,7 @@ public class MainActivity extends Activity {
 
         if(busy) return;
 
-        new android.app.AlertDialog.Builder(this)
+        GlassMotion.dialog(this,appearance)
             .setTitle(name)
             .setItems(new String[]{"Rename","Delete"},
                 (dialog,which) -> {
@@ -1629,7 +1646,7 @@ public class MainActivity extends Activity {
                         field.setText(name);
                         field.setSingleLine(true);
 
-                        new android.app.AlertDialog.Builder(this)
+                        GlassMotion.dialog(this,appearance)
                             .setTitle("Rename conversation")
                             .setView(field)
                             .setPositiveButton("Save",(d,w) -> {
@@ -1643,7 +1660,7 @@ public class MainActivity extends Activity {
 
                     } else {
 
-                        new android.app.AlertDialog.Builder(this)
+                        GlassMotion.dialog(this,appearance)
                             .setTitle("Delete conversation?")
                             .setMessage("This cannot be undone.")
                             .setPositiveButton("Delete",(d,w) -> {
@@ -1673,7 +1690,7 @@ public class MainActivity extends Activity {
             "Qwen3 1.7B"
         };
 
-        new android.app.AlertDialog.Builder(this)
+        GlassMotion.dialog(this,appearance)
             .setTitle("Zeena Intelligence")
             .setItems(labels, (dialog, which) -> {
                 EngineRouter.select(
@@ -1705,7 +1722,7 @@ public class MainActivity extends Activity {
     private String importTarget="gemma";
     private void selectModel() {
         if (busy) return;
-        new android.app.AlertDialog.Builder(this).setTitle("Import model").setItems(new String[]{"Gemma 4 E2B","Qwen3 1.7B"},(d,i)->openModelPicker(i==0?"gemma":"qwen")).show();
+        GlassMotion.dialog(this,appearance).setTitle("Import model").setItems(new String[]{"Gemma 4 E2B","Qwen3 1.7B"},(d,i)->openModelPicker(i==0?"gemma":"qwen")).show();
     }
     private void openModelPicker(String target) {
         importTarget=target;
@@ -1745,7 +1762,7 @@ public class MainActivity extends Activity {
         if(requestCode==602||requestCode==603){
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
                 final Uri chosen=data.getData(); final int target=outlineTarget;
-                new Thread(()->{try{HashiraOutline.importPng(this,chosen,target,requestCode==603);runOnUiThread(()->{if(!isDestroyed()){aurora.invalidate();android.widget.Toast.makeText(this,requestCode==603?"Eyes imported":"Outline imported",0).show();}});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Outline import failed: "+e.getMessage(),1).show());}}).start();
+                new Thread(()->{try{HashiraOutline.importPng(this,chosen,target,requestCode==603);runOnUiThread(()->{if(!isDestroyed()){aurora.refreshAssets();android.widget.Toast.makeText(this,requestCode==603?"Eyes imported":"Outline imported",0).show();}});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Outline import failed: "+e.getMessage(),1).show());}}).start();
             }return;
         }
         if (requestCode != PICK_MODEL
@@ -2095,6 +2112,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         GlassMotion.inference(false);
+        if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();
         if(writing!=null){writing.cancel();writing=null;}
         worker.shutdown();

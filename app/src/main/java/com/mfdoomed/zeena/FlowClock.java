@@ -16,7 +16,7 @@ public final class FlowClock {
         long now=SystemClock.elapsedRealtime();
 
         float dt=last==0?0:
-            Math.min(.05f,(now-last)/1000f);
+            Math.min(.10f,(now-last)/1000f);
 
         last=now;
 
@@ -26,7 +26,7 @@ public final class FlowClock {
         }
 
         // Gradually restore movement.
-        energy=Math.min(1f,energy+dt/1.2f);
+        energy=Math.min(1f,energy+dt/.6f);
 
         float eased=energy*energy*(3-2*energy);
 

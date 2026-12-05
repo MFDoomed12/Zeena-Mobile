@@ -33,16 +33,17 @@ public final class Velocity {
         }
     }
 
+    static boolean motionRequested(Appearance a){return a.motion() && android.animation.ValueAnimator.areAnimatorsEnabled();}
     private static int requested(Appearance a) { return a.performance()==0?30:60; }
     public static int fps(Context c, Appearance a) {
         sample(c);
-        if(!a.motion() || thermal>=3) return 0;
+        if(!motionRequested(a) || thermal>=3) return 0;
         if(saver) return 15;
         return thermal>=2 ? Math.min(requested(a),a.performance()==0?15:30) : requested(a);
     }
     public static int startupFps(Context c, Appearance a) {
         sample(c);
-        if(!a.motion() || thermal>=3) return 0;
+        if(!motionRequested(a) || thermal>=3) return 0;
         return saver?15:30;
     }
     public static int particles(Context c, Appearance a,int requested) {
@@ -64,7 +65,7 @@ public final class Velocity {
     }
     public static String diagnostics(Context c,Appearance a) {
         int target=fps(c,a);
-        String reason=!a.motion()?"Motion disabled":thermal>=3?"Thermal protection":saver?"Battery saver":thermal>=2?"Moderate heat":"Profile";
+        String reason=!motionRequested(a)?"Motion disabled (app or system)":thermal>=3?"Thermal protection":saver?"Battery saver":thermal>=2?"Moderate heat":"Profile";
         return "Requested: "+requested(a)+" FPS\nIdle target: "+target+" FPS\nStartup target: "+startupFps(c,a)+" FPS\nAurora draw rate: "+(SystemClock.elapsedRealtime()-lastFrame>500||measured==0?"Not sampled":Math.round(measured)+" FPS")+"\nLimit: "+reason+"\nBattery saver: "+(saver?"On":"Off")+"\nThermal status: "+(Build.VERSION.SDK_INT>=29?new String[]{"Normal","Light","Moderate","Severe","Critical","Emergency","Shutdown"}[Math.max(0,Math.min(6,thermal))]:"Unavailable");
     }
 }

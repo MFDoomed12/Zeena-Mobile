@@ -168,6 +168,12 @@ public final class Appearance {
         return selected()==6 ? Color.BLACK : Color.rgb(10,11,13);
     }
 
+    /** Controls remain legible on dark/Obsidian accents; theme identity is unchanged. */
+    public int controlAccent() {
+        int c=accent();
+        return Color.luminance(c)<.12f?mix(c,Color.WHITE,.56f):c;
+    }
+
     public int muted() {
         return mix(Color.rgb(155,158,164),
             accent(),0.10f);
@@ -194,22 +200,22 @@ public final class Appearance {
     public GradientDrawable glass(
         float radius,int stroke,boolean active
     ) {
-        float f = frost()/100f;
+        float f = Math.max(0f,Math.min(1f,frost()/100f));
 
         int top = mix(
             Color.rgb(48,50,54),
-            accent(),active ? 0.20f : 0.035f
+            accent(),active ? 0.22f : 0.055f
         );
 
         int bottom = mix(
             Color.rgb(19,21,25),
-            accent(),active ? 0.09f : 0.015f
+            accent(),active ? 0.10f : 0.025f
         );
 
         GradientDrawable d = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[] {
-                translucent(mix(top,Color.WHITE,.045f),(int)(125+f*115)),
+                translucent(mix(top,Color.WHITE,.065f),(int)(125+f*115)),
                 translucent(top,(int)(125+f*115)),
                 translucent(bottom,(int)(85+f*135))
             }
@@ -219,8 +225,8 @@ public final class Appearance {
 
         d.setStroke(Math.max(1,stroke),
             active
-                ? translucent(selected()==6?Color.LTGRAY:accent(),100)
-                : Color.argb(32,255,255,255));
+                ? translucent(controlAccent(),108)
+                : translucent(mix(controlAccent(),Color.WHITE,.72f),39));
 
         return d;
     }
