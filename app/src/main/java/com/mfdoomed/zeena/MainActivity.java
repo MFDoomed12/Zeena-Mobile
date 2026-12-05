@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private CrystalSettings settings;
     private ScrollView settingsScroll;
     private LinearLayout composer;
-    private View orb;
+    private LivingGlass orb;
     private TextView title;
     private Button settingsButton;
     private android.animation.ObjectAnimator breathing;
@@ -74,6 +74,9 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
+        t.setTypeface(
+            Typeface.create("sans-serif",Typeface.NORMAL));
+        t.setIncludeFontPadding(false);
         t.setTextColor(Color.WHITE);
         return t;
     }
@@ -82,6 +85,42 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTypeface(
+            Typeface.create("sans-serif-medium",
+                Typeface.NORMAL));
+
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(10),0,dp(10),0);
+        b.setStateListAnimator(null);
+
+        b.setOnTouchListener((v,event) -> {
+
+            if(!appearance.motion()) return false;
+
+            int action=event.getActionMasked();
+
+            if(action==android.view.MotionEvent.ACTION_DOWN) {
+
+                v.animate().scaleX(0.96f)
+                    .scaleY(0.96f)
+                    .setDuration(90).start();
+
+            } else if(
+                action==android.view.MotionEvent.ACTION_UP ||
+                action==android.view.MotionEvent.ACTION_CANCEL
+            ) {
+
+                v.animate().scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180).start();
+            }
+
+            return false;
+        });
         b.setTextColor(Color.WHITE);
         b.setBackground(
             appearance.glass(dp(18),dp(1),false)
@@ -100,17 +139,19 @@ public class MainActivity extends Activity {
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(appearance.background());
+        root.setBackground(new AtmosphericGlass(appearance));
         root.setPadding(dp(14),dp(12),dp(14),dp(8));
 
-        title = text("Zeena",27);
+        title = text("Zeena",23);
         title.setGravity(Gravity.CENTER);
-        title.setTypeface(null,Typeface.BOLD);
+        title.setTypeface(
+            Typeface.create("sans-serif-medium",
+                Typeface.NORMAL));
         title.setTextColor(Color.WHITE);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
-        settingsButton = button("⚙");
+        settingsButton = button("⚙︎");
         settingsButton.setTextSize(23);
         settingsButton.setContentDescription("Settings");
 
@@ -151,15 +192,15 @@ public class MainActivity extends Activity {
         root.addView(toolbar);
         toolbar.setVisibility(View.GONE);
 
-        orb = new View(this);
+        orb = new LivingGlass(this,appearance);
 
-        orb.setBackground(appearance.orb());
-        orb.setElevation(dp(8));
+        orb.invalidate();
+        orb.setElevation(0);
 
         LinearLayout.LayoutParams op =
-            new LinearLayout.LayoutParams(dp(62),dp(62));
+            new LinearLayout.LayoutParams(dp(82),dp(82));
         op.gravity = Gravity.CENTER;
-        op.setMargins(0,dp(18),0,dp(18));
+        op.setMargins(0,dp(2),0,dp(5));
         root.addView(orb,op);
 
         scroll = new ScrollView(this);
@@ -198,7 +239,7 @@ public class MainActivity extends Activity {
         );
 
         composer.addView(send,
-            new LinearLayout.LayoutParams(dp(70),dp(48)));
+            new LinearLayout.LayoutParams(dp(48),dp(44)));
 
         root.addView(composer);
 
@@ -219,7 +260,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8 ALPHA 3 | MFdoomed",10
+            "ZEENA MOBILE V0.8 ALPHA 4 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -282,17 +323,18 @@ public class MainActivity extends Activity {
     }
 
     private TextView bubble(String value, boolean user) {
-        TextView t=text(value,16);
+        TextView t=text(value,15);
         if (!user) renderer.render(t, value);
         t.setTextIsSelectable(true);
-        t.setPadding(dp(15),dp(12),dp(15),dp(12));
+        t.setPadding(dp(14),dp(10),dp(14),dp(10));
+        t.setLineSpacing(dp(3),1f);
         t.setTag(user ? "user" : "assistant");
         t.setBackground(
             appearance.glass(dp(20),dp(1),user)
         );
         t.setMaxWidth((int)(
             getResources().getDisplayMetrics().widthPixels
-            * 0.82
+            * 0.90
         ));
 
         LinearLayout.LayoutParams p =
@@ -328,7 +370,7 @@ public class MainActivity extends Activity {
         );
 
         settingsButton.setText(
-            settingsOpen ? "×" : "⚙"
+            settingsOpen ? "×" : "⚙︎"
         );
 
         settingsButton.setContentDescription(
@@ -363,7 +405,7 @@ public class MainActivity extends Activity {
 
     private void applyAppearance() {
 
-        root.setBackground(appearance.background());
+        root.setBackground(new AtmosphericGlass(appearance));
 
         input.setHintTextColor(appearance.muted());
         footer.setTextColor(appearance.muted());
@@ -395,7 +437,7 @@ public class MainActivity extends Activity {
             appearance.glass(dp(24),dp(1),true)
         );
 
-        orb.setBackground(appearance.orb());
+        orb.invalidate();
 
         for(int i=0;i<chat.getChildCount();i++) {
             View child=chat.getChildAt(i);
@@ -408,40 +450,14 @@ public class MainActivity extends Activity {
             );
         }
 
-        if(breathing != null) {
-            breathing.cancel();
-        }
+
+        if(breathing != null) breathing.cancel();
 
         orb.setAlpha(1f);
         orb.setScaleX(1f);
         orb.setScaleY(1f);
-
-        if(appearance.motion() && !settingsOpen) {
-            breathing =
-                android.animation.ObjectAnimator.ofFloat(
-                    orb,"scaleX",1f,1.08f,1f
-                );
-
-            breathing.setValues(
-                android.animation.PropertyValuesHolder.ofFloat(
-                    "scaleX",1f,1.08f,1f),
-                android.animation.PropertyValuesHolder.ofFloat(
-                    "scaleY",1f,1.08f,1f),
-                android.animation.PropertyValuesHolder.ofFloat(
-                    "alpha",1f,0.88f,1f)
-            );
-
-            breathing.setInterpolator(
-                new android.view.animation.AccelerateDecelerateInterpolator());
-
-            breathing.setDuration(3600);
-
-            breathing.setRepeatCount(
-                android.animation.ValueAnimator.INFINITE
-            );
-
-            breathing.start();
-        }
+        orb.running(!settingsOpen);
+        orb.invalidate();
     }
 
     @Override
@@ -459,12 +475,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if(orb!=null) orb.running(false);
         if(breathing != null) breathing.cancel();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
+        if(orb!=null) orb.running(true);
         super.onResume();
         if(appearance != null && orb != null) {
             applyAppearance();
@@ -547,17 +565,18 @@ public class MainActivity extends Activity {
 
         hideKeyboard();
         navigationOpen = true;
+        orb.running(false);
 
         navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.VERTICAL);
         navigation.setPadding(dp(20),dp(18),dp(20),dp(16));
-        navigation.setBackground(appearance.background());
+        navigation.setBackground(new AtmosphericGlass(appearance));
         navigation.setClickable(true);
 
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView name = text("Zeena",30);
+        TextView name = text("Zeena",26);
         name.setTypeface(null,Typeface.BOLD);
 
         heading.addView(name,
@@ -583,14 +602,14 @@ public class MainActivity extends Activity {
             appearance.glass(dp(22),dp(1),false));
 
         navigation.addView(search,
-            new LinearLayout.LayoutParams(-1,dp(54)));
+            new LinearLayout.LayoutParams(-1,dp(48)));
 
         Button fresh = button("+ New chat");
         fresh.setBackground(
             appearance.glass(dp(22),dp(1),true));
 
         LinearLayout.LayoutParams fp =
-            new LinearLayout.LayoutParams(-1,dp(54));
+            new LinearLayout.LayoutParams(-1,dp(48));
 
         fp.topMargin=dp(12);
         navigation.addView(fresh,fp);
@@ -655,7 +674,7 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-1,dp(50)));
 
         TextView version = text(
-            "ZEENA MOBILE V0.8 ALPHA 3",11);
+            "ZEENA MOBILE V0.8 ALPHA 4",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -710,6 +729,7 @@ public class MainActivity extends Activity {
         if(!navigationOpen) return;
 
         navigationOpen=false;
+        orb.running(!settingsOpen);
         hideKeyboard();
 
         LinearLayout old=navigation;
@@ -776,7 +796,7 @@ public class MainActivity extends Activity {
             entry.setEnabled(!busy);
 
             row.addView(entry,
-                new LinearLayout.LayoutParams(0,dp(58),1));
+                new LinearLayout.LayoutParams(0,dp(48),1));
 
             entry.setOnClickListener(v -> {
 
@@ -1090,12 +1110,13 @@ public class MainActivity extends Activity {
 
         reply.setWidth((int)(
             getResources().getDisplayMetrics().widthPixels
-            * 0.82
+            * 0.90
         ));
 
         followResponse();
 
         status.setText("Generating response...");
+        orb.thinking(true);
         long start=SystemClock.elapsedRealtime();
 
         String nativeAnswer =
@@ -1200,6 +1221,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishRequest() {
+        if(orb!=null) orb.thinking(false);
         busy=false;
         send.setEnabled(true);
         reconnect.setEnabled(true);

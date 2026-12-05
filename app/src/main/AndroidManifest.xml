@@ -5,7 +5,7 @@
     <application
         android:label="Zeena"
         android:icon="@drawable/zeena_icon"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/ZeenaTheme"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
         <uses-native-library android:name="libOpenCL.so" android:required="false"/>

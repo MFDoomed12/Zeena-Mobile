@@ -78,48 +78,72 @@ public final class Appearance {
     }
 
 
+
+    public int frost() {
+        return prefs.getInt("frost",35);
+    }
+
+    public void frost(int value) {
+        prefs.edit().putInt("frost",
+            Math.max(0,Math.min(100,value))).apply();
+    }
+
     public int surface() {
-        return mix(Color.rgb(12,12,12), accent(), 0.09f);
+        return Color.rgb(10,11,13);
     }
 
     public int muted() {
-        return mix(Color.rgb(180,180,180), accent(), 0.18f);
+        return mix(Color.rgb(155,158,164),
+            accent(),0.10f);
     }
 
     public GradientDrawable background() {
         return new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[] {
-                mix(Color.rgb(17,17,17),accent(),0.18f),
-                Color.rgb(9,9,9),
-                mix(Color.rgb(15,15,15),accent(),0.12f)
+                mix(surface(),accent(),0.10f),
+                surface(),
+                mix(surface(),accent(),0.05f)
             }
         );
     }
 
+    private int translucent(int color,int alpha) {
+        return Color.argb(alpha,
+            Color.red(color),
+            Color.green(color),
+            Color.blue(color));
+    }
+
     public GradientDrawable glass(
-        float radius, int stroke, boolean active
+        float radius,int stroke,boolean active
     ) {
-        int tint = accent();
-        int base = Color.rgb(30,30,30);
+        float f = frost()/100f;
+
+        int top = mix(
+            Color.rgb(48,50,54),
+            accent(),active ? 0.20f : 0.035f
+        );
+
+        int bottom = mix(
+            Color.rgb(19,21,25),
+            accent(),active ? 0.09f : 0.015f
+        );
 
         GradientDrawable d = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
+            GradientDrawable.Orientation.TOP_BOTTOM,
             new int[] {
-                mix(Color.rgb(63,63,63),tint,
-                    active ? 0.45f : 0.13f),
-                mix(base,tint,
-                    active ? 0.24f : 0.08f),
-                mix(Color.rgb(18,18,18),tint,0.05f)
+                translucent(top,(int)(110+f*125)),
+                translucent(bottom,(int)(85+f*135))
             }
         );
 
         d.setCornerRadius(radius);
-        d.setStroke(stroke,
+
+        d.setStroke(Math.max(1,stroke),
             active
-                ? mix(tint,Color.WHITE,0.25f)
-                : Color.argb(65,255,255,255)
-        );
+                ? translucent(accent(),100)
+                : Color.argb(32,255,255,255));
 
         return d;
     }
@@ -128,16 +152,13 @@ public final class Appearance {
         GradientDrawable d = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[] {
-                mix(accent(),Color.WHITE,0.82f),
+                mix(accent(),Color.WHITE,0.65f),
                 accent(),
-                mix(accent(),Color.BLACK,0.75f)
+                mix(accent(),Color.BLACK,0.80f)
             }
         );
 
         d.setShape(GradientDrawable.OVAL);
-        d.setStroke(2,
-            mix(accent(),Color.WHITE,0.45f));
-
         return d;
     }
 }

@@ -157,6 +157,56 @@ public final class CrystalSettings
             rebuild();
         });
 
+        addView(label("Glass material",18));
+
+        TextView frostLabel = label(
+            "Frost intensity: "+appearance.frost()+"%",14);
+
+        addView(frostLabel);
+
+        SeekBar frost = new SeekBar(getContext());
+        frost.setMax(100);
+        frost.setProgress(appearance.frost());
+
+        frost.setProgressTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        frost.setThumbTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        frost.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+
+                public void onProgressChanged(
+                    SeekBar bar,int value,boolean user) {
+
+                    frostLabel.setText(
+                        "Frost intensity: "+value+"%");
+                }
+
+                public void onStartTrackingTouch(
+                    SeekBar bar) {}
+
+                public void onStopTrackingTouch(
+                    SeekBar bar) {
+
+                    appearance.frost(bar.getProgress());
+
+                    setBackground(
+                        appearance.glass(dp(24),dp(1),false));
+
+                    refresh.run();
+                }
+            }
+        );
+
+        addView(frost);
+
+        addView(label(
+            "Adjust glass surface opacity",12));
+
         addView(label("Motion",18));
 
         Switch motion = new Switch(getContext());
@@ -203,6 +253,6 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8 Alpha 3",12));
+        addView(label("Zeena Mobile V0.8 Alpha 4",12));
     }
 }
