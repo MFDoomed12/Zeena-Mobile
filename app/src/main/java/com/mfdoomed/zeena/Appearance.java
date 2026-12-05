@@ -30,7 +30,7 @@ public final class Appearance {
     public int selected() {
         return Math.max(0, Math.min(
             COLORS.length - 1,
-            prefs.getInt("accent", 0)
+            prefs.getInt("accent", 7)
         ));
     }
 
@@ -77,14 +77,22 @@ public final class Appearance {
         );
     }
 
+
+    public int surface() {
+        return mix(Color.rgb(12,12,12), accent(), 0.09f);
+    }
+
+    public int muted() {
+        return mix(Color.rgb(180,180,180), accent(), 0.18f);
+    }
+
     public GradientDrawable background() {
         return new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[] {
-                Color.rgb(15,14,22),
-                Color.rgb(9,9,15),
-                mix(Color.rgb(12,10,20),
-                    accent(), 0.10f)
+                mix(Color.rgb(17,17,17),accent(),0.18f),
+                Color.rgb(9,9,9),
+                mix(Color.rgb(15,15,15),accent(),0.12f)
             }
         );
     }
@@ -92,27 +100,25 @@ public final class Appearance {
     public GradientDrawable glass(
         float radius, int stroke, boolean active
     ) {
-        int base = Color.rgb(28,27,36);
+        int tint = accent();
+        int base = Color.rgb(30,30,30);
 
         GradientDrawable d = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[] {
-                active
-                    ? mix(base,accent(),0.32f)
-                    : Color.rgb(57,56,67),
-                active
-                    ? mix(base,accent(),0.16f)
-                    : base,
-                Color.rgb(19,18,26)
+                mix(Color.rgb(63,63,63),tint,
+                    active ? 0.45f : 0.13f),
+                mix(base,tint,
+                    active ? 0.24f : 0.08f),
+                mix(Color.rgb(18,18,18),tint,0.05f)
             }
         );
 
         d.setCornerRadius(radius);
-
         d.setStroke(stroke,
             active
-                ? mix(base,accent(),0.65f)
-                : Color.argb(85,245,245,255)
+                ? mix(tint,Color.WHITE,0.25f)
+                : Color.argb(65,255,255,255)
         );
 
         return d;
@@ -122,13 +128,16 @@ public final class Appearance {
         GradientDrawable d = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[] {
-                mix(accent(),Color.WHITE,0.65f),
+                mix(accent(),Color.WHITE,0.82f),
                 accent(),
-                mix(accent(),Color.BLACK,0.70f)
+                mix(accent(),Color.BLACK,0.75f)
             }
         );
 
         d.setShape(GradientDrawable.OVAL);
+        d.setStroke(2,
+            mix(accent(),Color.WHITE,0.45f));
+
         return d;
     }
 }

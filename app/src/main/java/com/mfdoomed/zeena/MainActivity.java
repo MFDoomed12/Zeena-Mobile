@@ -22,12 +22,18 @@ public class MainActivity extends Activity {
     private boolean engineReady = false;
     private ResponseRenderer renderer;
 
-    private static final int BG =
-        Color.rgb(16,11,29);
-    private static final int PURPLE =
-        Color.rgb(168,85,247);
-    private static final int PANEL =
-        Color.rgb(44,32,63);
+
+    private FrameLayout stage;
+    private LinearLayout navigation;
+    private LinearLayout navigationList;
+    private Button menuButton;
+    private TextView footer;
+    private ConversationLibrary library;
+    private boolean navigationOpen = false;
+    private boolean followStream = true;
+    private boolean scrollingByCode = false;
+    private float swipeStart = 0f;
+
 
     private LinearLayout root, chat;
     private Appearance appearance;
@@ -89,8 +95,8 @@ public class MainActivity extends Activity {
         appearance = new Appearance(this);
         renderer = new ResponseRenderer(this);
 
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(appearance.surface());
+        getWindow().setNavigationBarColor(appearance.surface());
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -107,6 +113,15 @@ public class MainActivity extends Activity {
         settingsButton = button("⚙");
         settingsButton.setTextSize(23);
         settingsButton.setContentDescription("Settings");
+
+        menuButton = button("☰");
+        menuButton.setTextSize(23);
+        menuButton.setContentDescription("Open conversations");
+
+        header.addView(menuButton,
+            new LinearLayout.LayoutParams(dp(48),dp(48)));
+
+        menuButton.setOnClickListener(v -> openNavigation());
 
         header.addView(title,
             new LinearLayout.LayoutParams(0,dp(48),1));
@@ -134,17 +149,10 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(0,dp(44),1));
 
         root.addView(toolbar);
+        toolbar.setVisibility(View.GONE);
 
         orb = new View(this);
-        GradientDrawable glow = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[]{
-                Color.rgb(235,200,255),
-                PURPLE,
-                Color.rgb(76,29,149)
-            }
-        );
-        glow.setShape(GradientDrawable.OVAL);
+
         orb.setBackground(appearance.orb());
         orb.setElevation(dp(8));
 
@@ -173,7 +181,7 @@ public class MainActivity extends Activity {
 
         input = new EditText(this);
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.rgb(170,150,190));
+        input.setHintTextColor(appearance.muted());
         input.setHint("Message Zeena...");
         input.setTextSize(16);
         input.setBackgroundColor(Color.TRANSPARENT);
@@ -210,15 +218,40 @@ public class MainActivity extends Activity {
             v -> toggleSettings()
         );
 
-        TextView footer = text(
-            "ZEENA MOBILE V0.8 ALPHA 2 | MFdoomed",10
+        footer = text(
+            "ZEENA MOBILE V0.8 ALPHA 3 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
-        footer.setTextColor(Color.rgb(170,150,190));
+        footer.setTextColor(appearance.muted());
         footer.setPadding(0,dp(10),0,dp(4));
         root.addView(footer);
 
-        setContentView(root);
+        stage = new FrameLayout(this);
+
+        stage.addView(root,
+            new FrameLayout.LayoutParams(-1,-1));
+
+        library = new ConversationLibrary(this);
+
+        setContentView(stage);
+
+        scroll.setOnTouchListener((v,event) -> {
+
+            if(event.getAction() ==
+                android.view.MotionEvent.ACTION_MOVE) {
+
+                followStream = false;
+
+            } else if(event.getAction() ==
+                android.view.MotionEvent.ACTION_UP) {
+
+                scroll.postDelayed(() -> {
+                    followStream = nearBottom();
+                },180);
+            }
+
+            return false;
+        });
         applyAppearance();
 
         restoreMemory();
@@ -241,13 +274,7 @@ public class MainActivity extends Activity {
             v -> chooseEngine()
         );
 
-        clear.setOnClickListener(v -> {
-            if(busy)return;
-            history=new JSONArray();
-            saveMemory();
-            chat.removeAllViews();
-            bubble("Ready for a fresh conversation!",false);
-        });
+        clear.setOnClickListener(v -> newConversation());
 
         send.setOnClickListener(v -> submit());
 
@@ -275,8 +302,7 @@ public class MainActivity extends Activity {
         p.setMargins(0,dp(5),0,dp(5));
         chat.addView(t,p);
 
-        scroll.post(() ->
-            scroll.fullScroll(View.FOCUS_DOWN));
+        followResponse();
 
         return t;
     }
@@ -339,13 +365,15 @@ public class MainActivity extends Activity {
 
         root.setBackground(appearance.background());
 
-        getWindow().setStatusBarColor(
-            Color.rgb(15,14,22)
-        );
+        input.setHintTextColor(appearance.muted());
+        footer.setTextColor(appearance.muted());
 
-        getWindow().setNavigationBarColor(
-            Color.rgb(15,14,22)
-        );
+        menuButton.setBackground(
+            appearance.glass(dp(20),dp(1),false));
+
+        getWindow().setStatusBarColor(appearance.surface());
+
+        getWindow().setNavigationBarColor(appearance.surface());
 
         settingsButton.setBackground(
             appearance.glass(dp(24),dp(1),settingsOpen)
@@ -385,14 +413,28 @@ public class MainActivity extends Activity {
         }
 
         orb.setAlpha(1f);
+        orb.setScaleX(1f);
+        orb.setScaleY(1f);
 
         if(appearance.motion() && !settingsOpen) {
             breathing =
                 android.animation.ObjectAnimator.ofFloat(
-                    orb,"alpha",1f,0.72f,1f
+                    orb,"scaleX",1f,1.08f,1f
                 );
 
-            breathing.setDuration(3000);
+            breathing.setValues(
+                android.animation.PropertyValuesHolder.ofFloat(
+                    "scaleX",1f,1.08f,1f),
+                android.animation.PropertyValuesHolder.ofFloat(
+                    "scaleY",1f,1.08f,1f),
+                android.animation.PropertyValuesHolder.ofFloat(
+                    "alpha",1f,0.88f,1f)
+            );
+
+            breathing.setInterpolator(
+                new android.view.animation.AccelerateDecelerateInterpolator());
+
+            breathing.setDuration(3600);
 
             breathing.setRepeatCount(
                 android.animation.ValueAnimator.INFINITE
@@ -404,6 +446,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if(navigationOpen) {
+            closeNavigation();
+            return;
+        }
         if(settingsOpen) {
             toggleSettings();
         } else {
@@ -425,22 +471,390 @@ public class MainActivity extends Activity {
         }
     }
 
+
     private void saveMemory() {
-        getSharedPreferences("zeena",MODE_PRIVATE)
-            .edit()
-            .putString("history",history.toString())
-            .apply();
+        library.save(history);
     }
 
     private void restoreMemory() {
-        try {
-            history=new JSONArray(
-                getSharedPreferences("zeena",MODE_PRIVATE)
-                .getString("history","[]")
-            );
-        } catch(Exception e) {
-            history=new JSONArray();
+        history = library.history();
+    }
+
+    private boolean nearBottom() {
+        return chat.getHeight() -
+            scroll.getHeight() -
+            scroll.getScrollY() < dp(100);
+    }
+
+    private void followResponse() {
+        if(!followStream || navigationOpen) return;
+
+        scroll.post(() -> {
+            if(!followStream || isDestroyed()) return;
+
+            scroll.scrollTo(0,Math.max(0,
+                chat.getHeight()-scroll.getHeight()));
+        });
+    }
+
+    private void showConversation() {
+
+        restoreMemory();
+        chat.removeAllViews();
+        followStream = true;
+
+        if(history.length()==0) {
+            bubble("Hey! What shall we do today?",false);
         }
+
+        for(int i=0;i<history.length();i++) {
+            JSONObject m=history.optJSONObject(i);
+
+            if(m!=null) {
+                bubble(m.optString("content"),
+                    m.optString("role").equals("user"));
+            }
+        }
+
+        followResponse();
+    }
+
+    private void newConversation() {
+        if(busy) return;
+
+        saveMemory();
+        library.create();
+        showConversation();
+        closeNavigation();
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager im =
+            (android.view.inputmethod.InputMethodManager)
+            getSystemService(INPUT_METHOD_SERVICE);
+
+        View focus = getCurrentFocus();
+
+        if(focus!=null) {
+            im.hideSoftInputFromWindow(
+                focus.getWindowToken(),0);
+        }
+    }
+
+    private void openNavigation() {
+
+        if(navigationOpen) return;
+
+        hideKeyboard();
+        navigationOpen = true;
+
+        navigation = new LinearLayout(this);
+        navigation.setOrientation(LinearLayout.VERTICAL);
+        navigation.setPadding(dp(20),dp(18),dp(20),dp(16));
+        navigation.setBackground(appearance.background());
+        navigation.setClickable(true);
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView name = text("Zeena",30);
+        name.setTypeface(null,Typeface.BOLD);
+
+        heading.addView(name,
+            new LinearLayout.LayoutParams(0,dp(56),1));
+
+        Button close = button("×");
+        close.setTextSize(26);
+
+        heading.addView(close,
+            new LinearLayout.LayoutParams(dp(52),dp(52)));
+
+        close.setOnClickListener(v -> closeNavigation());
+        navigation.addView(heading);
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(16);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(appearance.muted());
+        search.setHint("Search conversations");
+        search.setPadding(dp(18),dp(12),dp(18),dp(12));
+        search.setBackground(
+            appearance.glass(dp(22),dp(1),false));
+
+        navigation.addView(search,
+            new LinearLayout.LayoutParams(-1,dp(54)));
+
+        Button fresh = button("+ New chat");
+        fresh.setBackground(
+            appearance.glass(dp(22),dp(1),true));
+
+        LinearLayout.LayoutParams fp =
+            new LinearLayout.LayoutParams(-1,dp(54));
+
+        fp.topMargin=dp(12);
+        navigation.addView(fresh,fp);
+        fresh.setEnabled(!busy);
+        fresh.setOnClickListener(v -> newConversation());
+
+        TextView recent = text("Conversations",14);
+        recent.setTextColor(appearance.muted());
+        recent.setPadding(0,dp(24),0,dp(12));
+        navigation.addView(recent);
+
+        ScrollView listScroll = new ScrollView(this);
+
+        navigationList = new LinearLayout(this);
+        navigationList.setOrientation(LinearLayout.VERTICAL);
+
+        listScroll.addView(navigationList);
+
+        navigation.addView(listScroll,
+            new LinearLayout.LayoutParams(-1,0,1));
+
+        populateNavigation("");
+
+        search.addTextChangedListener(
+            new android.text.TextWatcher() {
+
+                public void beforeTextChanged(
+                    CharSequence s,int start,int count,int after) {}
+
+                public void onTextChanged(
+                    CharSequence s,int start,int before,int count) {
+
+                    populateNavigation(s.toString());
+                }
+
+                public void afterTextChanged(
+                    android.text.Editable e) {}
+            }
+        );
+
+        Button models = button("Intelligence  ·  "
+            + EngineRouter.name(this));
+
+        models.setEnabled(!busy);
+
+        models.setOnClickListener(v -> {
+            closeNavigation();
+            chooseEngine();
+        });
+
+        navigation.addView(models,
+            new LinearLayout.LayoutParams(-1,dp(50)));
+
+        Button preferences = button("Settings & appearance");
+
+        preferences.setOnClickListener(v -> {
+            closeNavigation();
+            if(!settingsOpen) toggleSettings();
+        });
+
+        navigation.addView(preferences,
+            new LinearLayout.LayoutParams(-1,dp(50)));
+
+        TextView version = text(
+            "ZEENA MOBILE V0.8 ALPHA 3",11);
+
+        version.setTextColor(appearance.muted());
+        version.setGravity(Gravity.CENTER);
+        version.setPadding(0,dp(16),0,0);
+
+        navigation.addView(version);
+
+        navigation.setOnTouchListener((v,event) -> {
+
+            if(event.getAction() ==
+                android.view.MotionEvent.ACTION_DOWN) {
+
+                swipeStart=event.getX();
+                return true;
+            }
+
+            if(event.getAction() ==
+                android.view.MotionEvent.ACTION_UP) {
+
+                if(event.getX()-swipeStart < -dp(80)) {
+                    closeNavigation();
+                }
+
+                return true;
+            }
+
+            return true;
+        });
+
+        stage.addView(navigation,
+            new FrameLayout.LayoutParams(-1,-1));
+
+        root.setImportantForAccessibility(
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+
+        if(appearance.motion()) {
+
+            navigation.setTranslationX(
+                -getResources().getDisplayMetrics().widthPixels);
+
+            navigation.animate()
+                .translationX(0)
+                .setDuration(320)
+                .setInterpolator(
+                    new android.view.animation.DecelerateInterpolator(1.8f))
+                .start();
+        }
+    }
+
+    private void closeNavigation() {
+
+        if(!navigationOpen) return;
+
+        navigationOpen=false;
+        hideKeyboard();
+
+        LinearLayout old=navigation;
+        navigation=null;
+
+        root.setImportantForAccessibility(
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+
+        if(appearance.motion()) {
+
+            old.animate()
+                .translationX(
+                    -getResources().getDisplayMetrics().widthPixels)
+                .setDuration(260)
+                .withEndAction(() -> stage.removeView(old))
+                .start();
+
+        } else {
+            stage.removeView(old);
+        }
+    }
+
+    private void populateNavigation(String query) {
+
+        navigationList.removeAllViews();
+
+        JSONObject all=library.all();
+
+        java.util.ArrayList<String> ids =
+            new java.util.ArrayList<>();
+
+        java.util.Iterator<String> keys=all.keys();
+
+        while(keys.hasNext()) ids.add(keys.next());
+
+        ids.sort((a,b) -> Long.compare(
+            all.optJSONObject(b).optLong("updated"),
+            all.optJSONObject(a).optLong("updated")
+        ));
+
+        for(String id:ids) {
+
+            JSONObject item=all.optJSONObject(id);
+
+            String name=item.optString(
+                "title","Conversation");
+
+            if(!name.toLowerCase(java.util.Locale.ROOT)
+                .contains(query.toLowerCase(java.util.Locale.ROOT))) {
+                continue;
+            }
+
+            LinearLayout row=new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            row.setBackground(
+                appearance.glass(dp(18),dp(1),
+                    id.equals(library.active())));
+
+            Button entry=button(name);
+            entry.setBackgroundColor(Color.TRANSPARENT);
+            entry.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            entry.setPadding(dp(14),0,dp(6),0);
+            entry.setEnabled(!busy);
+
+            row.addView(entry,
+                new LinearLayout.LayoutParams(0,dp(58),1));
+
+            entry.setOnClickListener(v -> {
+
+                if(busy) return;
+
+                saveMemory();
+                library.open(id);
+                showConversation();
+                closeNavigation();
+            });
+
+            Button more=button("⋯");
+            more.setEnabled(!busy);
+            more.setBackgroundColor(Color.TRANSPARENT);
+
+            row.addView(more,
+                new LinearLayout.LayoutParams(dp(48),dp(48)));
+
+            more.setOnClickListener(v ->
+                conversationOptions(id,name));
+
+            LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(-1,-2);
+
+            lp.bottomMargin=dp(8);
+
+            navigationList.addView(row,lp);
+        }
+    }
+
+    private void conversationOptions(String id,String name) {
+
+        if(busy) return;
+
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(name)
+            .setItems(new String[]{"Rename","Delete"},
+                (dialog,which) -> {
+
+                    if(which==0) {
+
+                        EditText field=new EditText(this);
+                        field.setText(name);
+                        field.setSingleLine(true);
+
+                        new android.app.AlertDialog.Builder(this)
+                            .setTitle("Rename conversation")
+                            .setView(field)
+                            .setPositiveButton("Save",(d,w) -> {
+                                library.rename(id,
+                                    field.getText().toString());
+
+                                populateNavigation("");
+                            })
+                            .setNegativeButton("Cancel",null)
+                            .show();
+
+                    } else {
+
+                        new android.app.AlertDialog.Builder(this)
+                            .setTitle("Delete conversation?")
+                            .setMessage("This cannot be undone.")
+                            .setPositiveButton("Delete",(d,w) -> {
+
+                                boolean wasActive =
+                                    id.equals(library.active());
+
+                                library.delete(id);
+
+                                if(wasActive) showConversation();
+
+                                populateNavigation("");
+                            })
+                            .setNegativeButton("Cancel",null)
+                            .show();
+                    }
+                })
+            .show();
     }
 
     public void chooseEngine() {
@@ -671,6 +1085,16 @@ public class MainActivity extends Activity {
         bubble(value,true);
         TextView reply=bubble("Thinking...",false);
 
+        followStream=true;
+        reply.setTextIsSelectable(false);
+
+        reply.setWidth((int)(
+            getResources().getDisplayMetrics().widthPixels
+            * 0.82
+        ));
+
+        followResponse();
+
         status.setText("Generating response...");
         long start=SystemClock.elapsedRealtime();
 
@@ -679,6 +1103,7 @@ public class MainActivity extends Activity {
 
         if(nativeAnswer != null) {
             renderer.render(reply, nativeAnswer);
+            reply.setTextIsSelectable(true);
 
             try {
                 history.put(new JSONObject()
@@ -712,10 +1137,10 @@ public class MainActivity extends Activity {
                         history, value, partial -> {
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
-                            renderer.render(reply, partial);
-                            scroll.post(() ->
-                                scroll.fullScroll(View.FOCUS_DOWN)
-                            );
+                            reply.setText(
+                                    ResponseRenderer.prepare(partial)
+                                );
+                            followResponse();
                         });
                     }
                     );
@@ -735,6 +1160,7 @@ public class MainActivity extends Activity {
                     if(isDestroyed())return;
 
                     renderer.render(reply, answer);
+                    reply.setTextIsSelectable(true);
 
                     try {
                         history.put(new JSONObject()
@@ -756,7 +1182,7 @@ public class MainActivity extends Activity {
                     finishRequest();
                 });
 
-            } catch(Exception e) {
+            } catch(Exception | LinkageError e) {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
@@ -779,8 +1205,7 @@ public class MainActivity extends Activity {
         reconnect.setEnabled(true);
         clear.setEnabled(true);
 
-        scroll.post(() ->
-            scroll.fullScroll(View.FOCUS_DOWN));
+        followResponse();
     }
 
     @Override

@@ -125,6 +125,8 @@ object GemmaEngine {
             val done = CountDownLatch(1)
             val failure = AtomicReference<Throwable?>(null)
             val output = StringBuilder()
+            var lastUpdate = 0L
+            var cumulative = false
 
             conversation.sendMessageAsync(
                 prompt,
@@ -132,8 +134,28 @@ object GemmaEngine {
 
                     override fun onMessage(message: Message) {
                         synchronized(output) {
-                            output.append(message.toString())
-                            update.accept(output.toString())
+                            val chunk = message.toString()
+                            val previous = output.toString()
+
+                            if (previous.isNotEmpty() &&
+                                chunk.length > previous.length &&
+                                chunk.startsWith(previous)) {
+                                cumulative = true
+                            }
+
+                            if (cumulative &&
+                                chunk.startsWith(previous)) {
+                                output.setLength(0)
+                                output.append(chunk)
+                            } else {
+                                output.append(chunk)
+                            }
+                            val now = android.os.SystemClock.elapsedRealtime()
+
+                            if (now - lastUpdate >= 60L) {
+                                lastUpdate = now
+                                update.accept(output.toString())
+                            }
                         }
                     }
 

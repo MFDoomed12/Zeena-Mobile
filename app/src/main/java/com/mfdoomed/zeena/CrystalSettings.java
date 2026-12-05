@@ -164,6 +164,15 @@ public final class CrystalSettings
         motion.setTextColor(Color.WHITE);
         motion.setChecked(appearance.motion());
 
+        motion.setThumbTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        motion.setTrackTintList(
+            android.content.res.ColorStateList.valueOf(
+                Appearance.mix(
+                    appearance.accent(),Color.BLACK,0.45f)));
+
         motion.setOnCheckedChangeListener(
             (button,checked) -> {
                 appearance.motion(checked);
@@ -194,6 +203,6 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8 Alpha 2",12));
+        addView(label("Zeena Mobile V0.8 Alpha 3",12));
     }
 }
