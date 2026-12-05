@@ -80,6 +80,42 @@ public class MainActivity extends Activity {
     private JSONArray history = new JSONArray();
     private boolean busy = false;
     private boolean scrollPending=false;
+    private FluidWriter writing;
+    private final android.os.Handler writingHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final class FluidWriter implements Runnable {
+        final TextView view;
+        String target="";
+        int shown=0;
+        boolean complete=false,scheduled=false;
+        Runnable done;
+        FluidWriter(TextView v){view=v;}
+        void offer(String text){
+            if(complete || writing!=this || isDestroyed())return;
+            if(!text.startsWith(target.substring(0,Math.min(shown,target.length())))) { shown=0; InkReveal.finish(view); view.setText(""); }
+            target=text;
+            schedule();
+        }
+        void finish(String text,Runnable callback){offer(text);complete=true;done=callback;schedule();}
+        void schedule(){if(!scheduled){scheduled=true;writingHandler.post(this);}}
+        void cancel(){writingHandler.removeCallbacks(this);InkReveal.finish(view);scheduled=false;}
+        public void run(){
+            scheduled=false;
+            if(writing!=this || isDestroyed())return;
+            int mode=appearance.writingSpeed();
+            int step=mode==1?12:mode==2?6:3;
+            if(!foreground || !view.isShown() || mode==0 || !appearance.motion() || !android.animation.ValueAnimator.areAnimatorsEnabled()) step=target.length();
+            // Bound the tail of long responses to about twelve seconds.
+            if(complete)step=Math.max(step,(target.length()-shown+119)/120);
+            int end=Math.min(target.length(),shown+step);
+            if(end>0 && end<target.length() && Character.isHighSurrogate(target.charAt(end-1)))end++;
+            if(end>shown){InkReveal.update(view,target.substring(0,end),appearance,shown==0);shown=end;followResponse();}
+            if(complete && shown>=target.length()){
+                InkReveal.finish(view);renderer.render(view,target);view.setTextIsSelectable(true);
+                writing=null;if(done!=null)done.run();return;
+            }
+            if(shown<target.length()){scheduled=true;writingHandler.postDelayed(this,100);}
+        }
+    }
     private final int[] safeLocation=new int[2];
 
     private int dp(float n) {
@@ -259,7 +295,7 @@ public class MainActivity extends Activity {
         input.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s,int a,int c,int f) {}
             public void onTextChanged(CharSequence s,int a,int b,int c) {
-                if(c>0 && !busy) GlassMotion.pulse(composer,appearance);
+                if(c>0 && !busy && input.getLineCount()>1) GlassMotion.pulse(composer,appearance);
             }
             public void afterTextChanged(android.text.Editable e) {}
         });
@@ -354,7 +390,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.9.3\n\n"
+            + "V"+installedVersion()+"\n\n"
             + writer.toString();
 
         try {
@@ -990,7 +1026,7 @@ public class MainActivity extends Activity {
         t.setLineSpacing(dp(3),1f);
         t.setTag(user ? "user" : "assistant");
         t.setBackground(
-            appearance.glass(dp(20),dp(1),user)
+            appearance.glass(dp(26),dp(1),user)
         );
         t.setMaxWidth((int)(
             getResources().getDisplayMetrics().widthPixels
@@ -1003,7 +1039,7 @@ public class MainActivity extends Activity {
         p.gravity=user?Gravity.END:Gravity.START;
         p.setMargins(0,dp(5),0,dp(5));
         chat.addView(t,p);
-        GlassMotion.material(t,appearance,20,user);
+        GlassMotion.material(t,appearance,26,user);
         GlassMotion.bind(t,appearance);
         if(busy && root.isShown()) GlassMotion.enter(t,appearance);
 
@@ -1114,7 +1150,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<chat.getChildCount();i++) {
             View child=chat.getChildAt(i);
 
-            GlassMotion.material(child,appearance,20,
+            GlassMotion.material(child,appearance,26,
                 "user".equals(child.getTag()));
         }
 
@@ -1181,11 +1217,11 @@ public class MainActivity extends Activity {
     }
 
     private void followResponse() {
-        if(!followStream || navigationOpen || scrollPending) return;
+        if(!followStream || navigationOpen || settingsOpen || scrollPending) return;
         scrollPending=true;
         scroll.postOnAnimation(() -> {
             scrollPending=false;
-            if(!followStream || navigationOpen || isDestroyed()) return;
+            if(!followStream || navigationOpen || settingsOpen || isDestroyed()) return;
 
             scroll.scrollTo(0,Math.max(0,
                 chat.getHeight()-scroll.getHeight()));
@@ -1897,7 +1933,8 @@ public class MainActivity extends Activity {
 
         followStream=true;
         reply.setTextIsSelectable(false);
-        final boolean[] firstChunk={true};
+        final FluidWriter writer=new FluidWriter(reply);
+        writing=writer;
 
         reply.setWidth((int)(
             getResources().getDisplayMetrics().widthPixels
@@ -1916,9 +1953,7 @@ public class MainActivity extends Activity {
             Intelligence.answer(this,value);
 
         if(nativeAnswer != null) {
-            renderer.render(reply, nativeAnswer);
-            GlassMotion.enter(reply,appearance);
-            reply.setTextIsSelectable(true);
+
 
             try {
                 history.put(new JSONObject()
@@ -1941,7 +1976,7 @@ public class MainActivity extends Activity {
                 "Native answer | %.3fs",seconds
             ));
 
-            finishRequest();
+            writer.finish(nativeAnswer,this::finishRequest);
             return;
         }
 
@@ -1953,12 +1988,7 @@ public class MainActivity extends Activity {
                         firstToken.compareAndSet(0,SystemClock.elapsedRealtime());
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
-                            reply.setText(partial);
-                            if(firstChunk[0]) {
-                                firstChunk[0]=false;
-                                // Keep streaming updates static during inference.
-                            }
-                            followResponse();
+                            writer.offer(partial);
                         });
                     }
                     );
@@ -1977,10 +2007,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
-                    InkReveal.finish(reply);
-                    renderer.render(reply, answer);
-                    if(firstChunk[0]) GlassMotion.enter(reply,appearance);
-                    reply.setTextIsSelectable(true);
+
 
                     try {
                         history.put(new JSONObject()
@@ -2000,14 +2027,16 @@ public class MainActivity extends Activity {
                         firstToken.get()==0?"n/a":String.format(java.util.Locale.UK,"%.2fs",(firstToken.get()-start)/1000.0)
                     ));
 
-                    finishRequest();
+                    writer.finish(answer,this::finishRequest);
                 });
 
             } catch(Exception | LinkageError e) {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
+                    writer.cancel();writing=null;
                     InkReveal.finish(reply);
+                    reply.setTextIsSelectable(true);
                     reply.setText(
                         "I couldn't complete that response.\n"
                         +e.getClass().getSimpleName()
@@ -2036,6 +2065,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         GlassMotion.inference(false);
+        if(writing!=null){writing.cancel();writing=null;}
         worker.shutdown();
         super.onDestroy();
     }

@@ -68,6 +68,9 @@ public final class Appearance {
             Math.max(0,Math.min(2,value))).apply();
     }
 
+    public int writingSpeed(){return Math.max(0,Math.min(3,prefs.getInt("writing_speed",2)));}
+    public void writingSpeed(int v){prefs.edit().putInt("writing_speed",v).apply();}
+
     public boolean motion() {
         return prefs.getBoolean("motion", true);
     }
@@ -206,7 +209,8 @@ public final class Appearance {
         GradientDrawable d = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[] {
-                translucent(top,(int)(110+f*125)),
+                translucent(mix(top,Color.WHITE,.045f),(int)(125+f*115)),
+                translucent(top,(int)(125+f*115)),
                 translucent(bottom,(int)(85+f*135))
             }
         );

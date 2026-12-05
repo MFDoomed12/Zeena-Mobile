@@ -26,13 +26,13 @@ public final class GlassMotion {
             int action=e.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN && allowed(w,a)) {
                 w.animate().cancel();
-                w.animate().scaleX(.965f).scaleY(.94f).setDuration(85)
+                w.animate().scaleX(.975f).scaleY(.955f).setDuration(85)
                     .setInterpolator(new DecelerateInterpolator()).start();
                 shimmer(w,a);
             } else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
                 w.animate().cancel();
-                if(allowed(w,a)) w.animate().scaleX(1).scaleY(1).setDuration(400)
-                    .setInterpolator(new OvershootInterpolator(1.35f)).start();
+                if(allowed(w,a)) w.animate().scaleX(1).scaleY(1).setDuration(280)
+                    .setInterpolator(new OvershootInterpolator(.8f)).start();
                 else {w.setScaleX(1);w.setScaleY(1);}
             }
             return false;
@@ -48,20 +48,20 @@ public final class GlassMotion {
     static void pulse(View v,Appearance a) {
         if(!allowed(v,a)) return;
         v.animate().cancel();
-        v.setScaleY(1.035f);
+        v.setScaleY(1.012f);
         v.animate().scaleY(1).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
     }
     static void enter(View v,Appearance a) {
         if(!allowed(v,a)) return;
-        v.animate().cancel();v.setAlpha(.15f);v.setTranslationY(18*v.getResources().getDisplayMetrics().density);
-        v.setScaleX(.85f);v.setScaleY(.85f);
-        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(450)
-            .setInterpolator(new OvershootInterpolator(.65f)).start();
+        v.animate().cancel();v.setAlpha(.35f);v.setTranslationY(8*v.getResources().getDisplayMetrics().density);
+        v.setScaleX(.96f);v.setScaleY(.96f);
+        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(320)
+            .setInterpolator(new OvershootInterpolator(.45f)).start();
         shimmer(v,a);
     }
     static void visibility(View v,boolean show,Appearance a) {
         v.animate().cancel();
-        if(!allowed(v,a) && (!show || Velocity.fps(v.getContext(),a)==0 || !android.animation.ValueAnimator.areAnimatorsEnabled())) {
+        if(inference || !a.motion() || (!allowed(v,a) && (!show || Velocity.fps(v.getContext(),a)==0 || !android.animation.ValueAnimator.areAnimatorsEnabled()))) {
             v.setVisibility(show?View.VISIBLE:View.GONE);v.setAlpha(1);v.setTranslationY(0);return;
         }
         float dy=8*v.getResources().getDisplayMetrics().density;

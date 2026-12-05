@@ -39,8 +39,8 @@ android {
                 arguments '-DANDROID_STL=c++_shared'
             }
         }
-        versionCode 33
-        versionName '0.9.6'
+        versionCode 35
+        versionName '0.9.7'
     }
 
     signingConfigs {

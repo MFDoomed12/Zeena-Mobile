@@ -397,6 +397,13 @@ public final class CrystalSettings
     }
     private void motionPage(){
         addView(label("Motion",18));
+        String[] speeds={"Instant","Fast","Natural","Relaxed"};
+        tile("Response writing speed · "+speeds[appearance.writingSpeed()],()->
+            new android.app.AlertDialog.Builder(getContext()).setTitle("Response writing speed")
+            .setSingleChoiceItems(speeds,appearance.writingSpeed(),(dialog,i)->{
+                appearance.writingSpeed(i);dialog.dismiss();rebuild();
+            }).show());
+        addView(label("Controls presentation speed, not model reasoning.",12));
 
         Switch motion = new Switch(getContext());
         motion.setText("Fluid animations");
@@ -457,8 +464,8 @@ public final class CrystalSettings
         addView(label("About Zeena",25));
         String version="0.9.2";try{version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName;}catch(Exception ignored){}
         addView(label("Zeena Mobile V"+version+" · MFdoomed",18));addView(label("Local intelligence · Android",14));
-        String[] names={"V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
-        String[] changes={"Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        String[] names={"V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
         for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }

@@ -35,7 +35,7 @@ final class InkReveal {
         finish(v);
         int n=0;while(n<old.length() && n<next.length() && old.charAt(n)==next.charAt(n))n++;
         if(n>0 && n<next.length() && Character.isLowSurrogate(next.charAt(n)))n--;
-        if(n==next.length() || !GlassMotion.allowed(v,a)){v.setText(next);return;}
+        if(n==next.length() || !a.motion() || !v.isShown() || Velocity.fps(v.getContext(),a)<30 || !android.animation.ValueAnimator.areAnimatorsEnabled()){v.setText(next);return;}
         Reveal r=new Reveal(v,a);SpannableString text=new SpannableString(next);
         text.setSpan(r,n,next.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         active.put(v,r);v.setText(text,TextView.BufferType.SPANNABLE);v.postDelayed(r,33);
