@@ -41,6 +41,50 @@ public final class CrystalSettings
         rebuild();
     }
 
+
+    private void slider(
+        String name,int max,int value,
+        java.util.function.IntConsumer setter
+    ) {
+
+        TextView title=label(name+": "+value,14);
+        addView(title);
+
+        SeekBar bar=new SeekBar(getContext());
+        bar.setMax(max);
+        bar.setProgress(value);
+
+        bar.setProgressTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        bar.setThumbTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        bar.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+
+                public void onProgressChanged(
+                    SeekBar b,int v,boolean user
+                ) {
+                    title.setText(name+": "+v);
+                }
+
+                public void onStartTrackingTouch(
+                    SeekBar b) {}
+
+                public void onStopTrackingTouch(
+                    SeekBar b
+                ) {
+                    setter.accept(b.getProgress());
+                    refresh.run();
+                }
+            });
+
+        addView(bar);
+    }
+
     public void rebuild() {
         removeAllViews();
 
@@ -232,6 +276,37 @@ public final class CrystalSettings
 
         addView(motion);
 
+
+        addView(label("Project Aurora",18));
+
+        Switch aurora=new Switch(getContext());
+        aurora.setText("Animated atmosphere");
+        aurora.setTextColor(Color.WHITE);
+        aurora.setChecked(appearance.auroraMotion());
+
+        aurora.setOnCheckedChangeListener((b,v) -> {
+            appearance.auroraMotion(v);
+            refresh.run();
+        });
+
+        addView(aurora);
+
+        slider("Particle density",80,
+            appearance.particles(),
+            appearance::particles);
+
+        slider("Lighting intensity",100,
+            appearance.auroraIntensity(),
+            appearance::auroraIntensity);
+
+        slider("Animation speed",100,
+            appearance.auroraSpeed(),
+            appearance::auroraSpeed);
+
+        addView(label(
+            "Adaptive rendering during AI generation",
+            12));
+
         addView(label("Intelligence",18));
         addView(label(
             EngineRouter.name(getContext()) + " · Local AI",13
@@ -253,6 +328,6 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8 Alpha 4",12));
+        addView(label("Zeena Mobile V0.8 Alpha 5",12));
     }
 }

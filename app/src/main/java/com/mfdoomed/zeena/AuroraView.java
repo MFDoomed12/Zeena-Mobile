@@ -1,0 +1,248 @@
+
+package com.mfdoomed.zeena;
+
+import android.content.Context;
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.View;
+import java.util.Random;
+
+public final class AuroraView extends View {
+
+    private final Appearance appearance;
+    private final Paint paint =
+        new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final Matrix matrix = new Matrix();
+
+    private final float[] px=new float[80];
+    private final float[] py=new float[80];
+    private final float[] speed=new float[80];
+    private final float[] radius=new float[80];
+    private final float[] phase=new float[80];
+
+    private Shader light;
+    private Shader bubble;
+
+    private int cachedAccent=0;
+    private int cachedIntensity=-1;
+
+    private boolean startup=false;
+    private boolean running=true;
+    private boolean busy=false;
+    private boolean focus=false;
+
+    private final long started=
+        SystemClock.elapsedRealtime();
+
+    public AuroraView(
+        Context context,Appearance appearance
+    ) {
+
+        super(context);
+        this.appearance=appearance;
+
+        setImportantForAccessibility(
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+
+        Random random=new Random(417);
+
+        for(int i=0;i<80;i++) {
+            px[i]=random.nextFloat();
+            py[i]=random.nextFloat();
+            speed[i]=.3f+random.nextFloat()*.7f;
+            radius[i]=random.nextFloat();
+            phase[i]=random.nextFloat()*6.283f;
+        }
+    }
+
+    public void state(
+        boolean running,boolean busy,
+        boolean focus,boolean startup
+    ) {
+        this.running=running;
+        this.busy=busy;
+        this.focus=focus;
+        this.startup=startup;
+        invalidate();
+    }
+
+    private int tint(int color,int alpha) {
+        return Color.argb(alpha,
+            Color.red(color),
+            Color.green(color),
+            Color.blue(color));
+    }
+
+    private void shaders() {
+
+        int accent=appearance.accent();
+        int intensity=appearance.auroraIntensity();
+
+        if(light!=null &&
+            cachedAccent==accent &&
+            cachedIntensity==intensity) return;
+
+        cachedAccent=accent;
+        cachedIntensity=intensity;
+
+        int a=(int)(intensity*1.15f);
+
+        light=new RadialGradient(
+            0,0,1,
+            new int[]{
+                tint(accent,a),
+                tint(accent,a/4),
+                tint(accent,0)
+            },
+            null,Shader.TileMode.CLAMP
+        );
+
+        int glass=Appearance.mix(
+            accent,Color.WHITE,.5f);
+
+        bubble=new RadialGradient(
+            0,0,1,
+            new int[]{
+                tint(glass,3),
+                tint(glass,9),
+                tint(glass,105),
+                tint(glass,28)
+            },
+            new float[]{0f,.75f,.94f,1f},
+            Shader.TileMode.CLAMP
+        );
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+
+        float w=getWidth();
+        float h=getHeight();
+
+        if(w<=0 || h<=0) return;
+
+        shaders();
+
+        boolean motion=appearance.motion()
+            && appearance.auroraMotion()
+            && running;
+
+        double t=motion
+            ? (SystemClock.elapsedRealtime()-started)
+                /1000.0*appearance.auroraSpeed()/50.0
+            : 0.0;
+
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(appearance.surface());
+
+        canvas.drawRect(0,0,w,h,paint);
+
+        for(int i=0;i<3;i++) {
+
+            float x=w*(.5f+.4f*(float)
+                Math.sin(t*.16+i*2.1));
+
+            float y=h*(.5f+.4f*(float)
+                Math.cos(t*.12+i*2.1));
+
+            float r=Math.max(w,h)*.65f;
+
+            matrix.reset();
+            matrix.setScale(r,r);
+            matrix.postTranslate(x,y);
+
+            light.setLocalMatrix(matrix);
+
+            paint.setColor(Color.WHITE);
+            paint.setShader(light);
+
+            canvas.drawRect(0,0,w,h,paint);
+        }
+
+        paint.setShader(null);
+
+        float density=getResources()
+            .getDisplayMetrics().density;
+
+        int count=startup?32:appearance.particles();
+
+        int color=Appearance.mix(
+            appearance.accent(),Color.WHITE,.55f);
+
+        for(int i=0;i<count;i++) {
+
+            float x=px[i]*w+
+                (float)Math.sin(t*.5+phase[i])*12*density;
+
+            double position=py[i]-t*
+                (startup?.025:.008)*speed[i];
+
+            float y=(float)(
+                position-Math.floor(position)
+            )*(h+80*density)-40*density;
+
+            if(startup) {
+
+                float r=(3+radius[i]*radius[i]*20)
+                    *density;
+
+                canvas.save();
+                canvas.translate(x,y);
+                canvas.scale(r,r);
+
+                paint.setColor(Color.WHITE);
+                paint.setShader(bubble);
+                paint.setStyle(Paint.Style.FILL);
+
+                canvas.drawCircle(0,0,1,paint);
+
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(.045f);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+
+                paint.setColor(tint(color,75));
+                canvas.drawCircle(0,0,1,paint);
+
+                paint.setColor(
+                    Color.argb(150,255,255,255));
+
+                canvas.drawArc(
+                    -.88f,-.88f,.88f,.88f,
+                    205,65,false,paint);
+
+                paint.setColor(tint(color,95));
+
+                canvas.drawArc(
+                    -.92f,-.92f,.92f,.92f,
+                    20,55,false,paint);
+
+                canvas.restore();
+
+            } else {
+
+                paint.setStyle(Paint.Style.FILL);
+
+                int alpha=(int)(35+40*
+                    (.5+.5*Math.sin(t*.7+phase[i])));
+
+                paint.setColor(tint(color,alpha));
+
+                canvas.drawCircle(
+                    x,y,(.4f+radius[i])*density,paint);
+            }
+        }
+
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+
+        if(motion && isShown()) {
+
+            long delay=focus?67:busy?33:16;
+
+            postInvalidateDelayed(delay);
+        }
+    }
+}

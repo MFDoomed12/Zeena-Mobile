@@ -9,14 +9,20 @@ import android.view.View;
 public final class LivingGlass extends View {
 
     private final Appearance appearance;
-    private final Paint paint = new Paint(
-        Paint.ANTI_ALIAS_FLAG
-    );
+    private final Paint paint =
+        new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Path shape = new Path();
+    private final Matrix matrix = new Matrix();
 
-    private boolean thinking = false;
-    private boolean running = true;
+    private boolean thinking=false;
+    private boolean running=true;
+
+    private int cachedAccent=0;
+    private Shader membrane;
+    private Shader reflection;
+    private Shader rim;
+    private Shader halo;
 
     private final long started =
         SystemClock.elapsedRealtime();
@@ -25,8 +31,8 @@ public final class LivingGlass extends View {
         Context context,Appearance appearance
     ) {
         super(context);
-        this.appearance = appearance;
-        setContentDescription("Zeena presence");
+        this.appearance=appearance;
+        setContentDescription("Zeena living glass");
     }
 
     public void thinking(boolean value) {
@@ -39,13 +45,68 @@ public final class LivingGlass extends View {
         invalidate();
     }
 
-    private int tint(int alpha) {
-        int c=appearance.accent();
-
+    private int tint(int color,int alpha) {
         return Color.argb(alpha,
-            Color.red(c),
-            Color.green(c),
-            Color.blue(c));
+            Color.red(color),
+            Color.green(color),
+            Color.blue(color));
+    }
+
+    private void prepareShaders() {
+
+        int accent=appearance.accent();
+
+        if(membrane!=null && accent==cachedAccent)
+            return;
+
+        cachedAccent=accent;
+
+        int glass=Appearance.mix(
+            accent,Color.WHITE,0.48f);
+
+        membrane=new RadialGradient(
+            0,0,1.13f,
+            new int[]{
+                tint(glass,8),
+                tint(glass,18),
+                tint(glass,48),
+                tint(glass,140),
+                tint(glass,24)
+            },
+            new float[]{0f,.55f,.8f,.94f,1f},
+            Shader.TileMode.CLAMP
+        );
+
+        reflection=new RadialGradient(
+            0,0,1f,
+            new int[]{
+                tint(Color.WHITE,100),
+                tint(glass,28),
+                tint(glass,0)
+            },
+            null,Shader.TileMode.CLAMP
+        );
+
+        halo=new RadialGradient(
+            0,0,1.5f,
+            new int[]{
+                tint(accent,22),
+                tint(accent,8),
+                tint(accent,0)
+            },
+            null,Shader.TileMode.CLAMP
+        );
+
+        rim=new LinearGradient(
+            -1,-1,1,1,
+            new int[]{
+                tint(Color.WHITE,210),
+                tint(glass,35),
+                tint(glass,45),
+                tint(Color.WHITE,155)
+            },
+            null,Shader.TileMode.CLAMP
+        );
     }
 
     @Override
@@ -53,57 +114,53 @@ public final class LivingGlass extends View {
 
         super.onDraw(canvas);
 
-        float w=getWidth();
-        float h=getHeight();
+        if(getWidth()==0 || getHeight()==0)
+            return;
 
-        if(w<=0 || h<=0) return;
+        prepareShaders();
 
-        boolean motion=appearance.motion() && running;
+        boolean animate=appearance.motion() && running;
 
-        double t=motion
+        double t=animate
             ? (SystemClock.elapsedRealtime()-started)/1000.0
             : 0.0;
 
-        float cx=w/2f;
-        float cy=h/2f;
+        float cx=getWidth()/2f;
+        float cy=getHeight()/2f;
 
-        float r=Math.min(w,h)*0.32f;
+        float r=Math.min(getWidth(),getHeight())*.36f;
 
-        float wave=thinking ? 0.065f : 0.035f;
+        float wave=thinking?.095f:.062f;
 
-        int accent=appearance.accent();
+        if(animate) {
+            cx+=(float)Math.sin(t*.7)*r*.045f;
+            cy+=(float)Math.sin(t*.95)*r*.075f;
+            r*=1f+(float)Math.sin(t*1.2)*.025f;
+        }
 
-        // Ambient halo
+        canvas.save();
+        canvas.translate(cx,cy);
+        canvas.scale(r,r);
 
+        paint.setColor(Color.WHITE);
         paint.setStyle(Paint.Style.FILL);
+        paint.setShader(halo);
 
-        paint.setShader(new RadialGradient(
-            cx,cy,r*1.48f,
-            new int[]{tint(52),tint(14),tint(0)},
-            new float[]{0f,0.65f,1f},
-            Shader.TileMode.CLAMP
-        ));
-
-        canvas.drawCircle(cx,cy,r*1.48f,paint);
-
-        // Living membrane
+        canvas.drawCircle(0,0,1.5f,paint);
 
         shape.reset();
 
-        for(int i=0;i<=96;i++) {
+        for(int i=0;i<=120;i++) {
 
-            double a=i*Math.PI*2/96;
+            double a=i*Math.PI*2/120;
 
-            double deformation=
-                1.0
-                + wave*Math.sin(a*3+t*1.4)
-                + wave*0.5*Math.cos(a*5-t*0.8);
+            double d=1
+                +wave*Math.sin(a*3+t*1.1)
+                +.038*Math.cos(a*2-t*.8)
+                +.018*Math.sin(a*5+t*.7);
 
-            float x=cx+(float)(
-                Math.cos(a)*r*deformation);
-
-            float y=cy+(float)(
-                Math.sin(a)*r*deformation);
+            float x=(float)(Math.cos(a)*d);
+            float y=(float)(Math.sin(a)*d);
 
             if(i==0) shape.moveTo(x,y);
             else shape.lineTo(x,y);
@@ -111,67 +168,50 @@ public final class LivingGlass extends View {
 
         shape.close();
 
-        paint.setShader(new RadialGradient(
-            cx-r*0.38f,
-            cy-r*0.46f,
-            r*1.8f,
-            new int[]{
-                Appearance.mix(accent,Color.WHITE,0.75f),
-                Appearance.mix(accent,Color.WHITE,0.18f),
-                Appearance.mix(accent,Color.BLACK,0.65f),
-                Color.rgb(10,12,15)
-            },
-            new float[]{0f,0.25f,0.70f,1f},
-            Shader.TileMode.CLAMP
-        ));
-
+        paint.setShader(membrane);
         canvas.drawPath(shape,paint);
-
-        // Moving optical reflection
 
         canvas.save();
         canvas.clipPath(shape);
 
-        float hx=cx-r*0.28f+
-            (float)Math.sin(t*0.65)*r*0.16f;
-
-        float hy=cy-r*0.47f+
-            (float)Math.cos(t*0.55)*r*0.10f;
-
-        paint.setShader(new RadialGradient(
-            hx,hy,r*0.85f,
-            new int[]{
-                Color.argb(145,255,255,255),
-                Color.argb(35,255,255,255),
-                Color.TRANSPARENT
-            },
-            null,Shader.TileMode.CLAMP
-        ));
-
-        canvas.drawRect(
-            cx-r*2,cy-r*2,
-            cx+r*2,cy+r*2,paint
+        matrix.reset();
+        matrix.setScale(.85f,.85f);
+        matrix.postTranslate(
+            (float)Math.sin(t*.7)*.45f,
+            (float)Math.cos(t*.8)*.45f
         );
+
+        reflection.setLocalMatrix(matrix);
+
+        paint.setShader(reflection);
+        canvas.drawRect(-1.5f,-1.5f,1.5f,1.5f,paint);
+
+        paint.setShader(null);
+        paint.setColor(Color.argb(105,255,255,255));
+
+        canvas.save();
+        canvas.translate(-.35f,-.59f);
+        canvas.rotate(-30f+(float)Math.sin(t*.5)*8f);
+
+        canvas.drawOval(
+            -.29f,-.045f,.29f,.045f,paint);
+
+        canvas.restore();
+        canvas.restore();
+
+        paint.setShader(rim);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(.018f);
+
+        canvas.drawPath(shape,paint);
+
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
 
         canvas.restore();
 
-        // Thin reflective membrane
-
-        paint.setShader(null);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(
-            getResources().getDisplayMetrics().density*0.65f
-        );
-
-        paint.setColor(Color.argb(105,255,255,255));
-        canvas.drawPath(shape,paint);
-
-        paint.setStyle(Paint.Style.FILL);
-
-        if(motion && isShown()) {
-
-            // Lower refresh rate during inference.
-            postInvalidateDelayed(thinking ? 50 : 25);
+        if(animate && isShown()) {
+            postInvalidateDelayed(thinking?33:16);
         }
     }
 }

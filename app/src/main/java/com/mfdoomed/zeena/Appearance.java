@@ -79,6 +79,46 @@ public final class Appearance {
 
 
 
+
+    public boolean auroraMotion() {
+        return prefs.getBoolean("aurora_motion",true);
+    }
+
+    public void auroraMotion(boolean value) {
+        prefs.edit().putBoolean(
+            "aurora_motion",value).apply();
+    }
+
+    public int particles() {
+        return Math.max(0,Math.min(80,
+            prefs.getInt("particles",35)));
+    }
+
+    public void particles(int value) {
+        prefs.edit().putInt("particles",
+            Math.max(0,Math.min(80,value))).apply();
+    }
+
+    public int auroraIntensity() {
+        return Math.max(0,Math.min(100,
+            prefs.getInt("aurora_intensity",35)));
+    }
+
+    public void auroraIntensity(int value) {
+        prefs.edit().putInt("aurora_intensity",
+            Math.max(0,Math.min(100,value))).apply();
+    }
+
+    public int auroraSpeed() {
+        return Math.max(0,Math.min(100,
+            prefs.getInt("aurora_speed",50)));
+    }
+
+    public void auroraSpeed(int value) {
+        prefs.edit().putInt("aurora_speed",
+            Math.max(0,Math.min(100,value))).apply();
+    }
+
     public int frost() {
         return prefs.getInt("frost",35);
     }

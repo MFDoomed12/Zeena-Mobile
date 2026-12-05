@@ -23,7 +23,31 @@ public class MainActivity extends Activity {
     private ResponseRenderer renderer;
 
 
+    
     private FrameLayout stage;
+    private AuroraView aurora;
+
+    private FrameLayout awakening;
+    private LivingGlass awakeningOrb;
+    private TextView awakeningStatus;
+    private Button awakeningRetry;
+    private Button awakeningContinue;
+    private ProgressBar awakeningProgress;
+
+    private boolean startupActive=false;
+    private boolean focusMode=false;
+    private boolean keyboardVisible=false;
+    private boolean foreground=true;
+
+    private int safeTop=0;
+    private int safeBottom=0;
+    private int safeLeft=0;
+    private int safeRight=0;
+    private int imeBottom=0;
+
+    private final android.graphics.Rect visibleFrame =
+        new android.graphics.Rect();
+
     private LinearLayout navigation;
     private LinearLayout navigationList;
     private Button menuButton;
@@ -133,13 +157,14 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         appearance = new Appearance(this);
         renderer = new ResponseRenderer(this);
+        configureWindow();
 
-        getWindow().setStatusBarColor(appearance.surface());
-        getWindow().setNavigationBarColor(appearance.surface());
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(new AtmosphericGlass(appearance));
+        root.setBackgroundColor(Color.TRANSPARENT);
         root.setPadding(dp(14),dp(12),dp(14),dp(8));
 
         title = text("Zeena",23);
@@ -151,11 +176,11 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
-        settingsButton = button("⚙︎");
+        settingsButton = iconButton("settings","Settings");
         settingsButton.setTextSize(23);
         settingsButton.setContentDescription("Settings");
 
-        menuButton = button("☰");
+        menuButton = iconButton("menu","Open conversations");
         menuButton.setTextSize(23);
         menuButton.setContentDescription("Open conversations");
 
@@ -231,7 +256,7 @@ public class MainActivity extends Activity {
         composer.addView(input,
             new LinearLayout.LayoutParams(0,-2,1));
 
-        send = button("↑");
+        send = iconButton("send","Send message");
         send.setTextSize(24);
         send.setContentDescription("Send message");
         send.setBackground(
@@ -260,7 +285,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8 ALPHA 4 | MFdoomed",10
+            "ZEENA MOBILE V0.8 ALPHA 5 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -269,12 +294,27 @@ public class MainActivity extends Activity {
 
         stage = new FrameLayout(this);
 
+        stage.setBackgroundColor(appearance.surface());
+
+        aurora=new AuroraView(this,appearance);
+
+        stage.addView(aurora,
+            new FrameLayout.LayoutParams(-1,-1));
+
         stage.addView(root,
             new FrameLayout.LayoutParams(-1,-1));
 
         library = new ConversationLibrary(this);
 
+        
+        root.setFocusableInTouchMode(true);
+
         setContentView(stage);
+
+        root.requestFocus();
+
+        installInsets();
+
 
         scroll.setOnTouchListener((v,event) -> {
 
@@ -319,7 +359,510 @@ public class MainActivity extends Activity {
 
         send.setOnClickListener(v -> submit());
 
+        showAwakening();
         checkEngine();
+    }
+
+
+    private CrystalIcon iconButton(
+        String symbol,String description
+    ) {
+
+        CrystalIcon icon=new CrystalIcon(
+            this,appearance,symbol);
+
+        icon.setContentDescription(description);
+
+        icon.setBackground(
+            appearance.glass(dp(18),dp(1),false));
+
+        icon.setOnTouchListener((v,event) -> {
+
+            if(!appearance.motion()) return false;
+
+            int action=event.getActionMasked();
+
+            if(action==android.view.MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(.94f).scaleY(.94f)
+                    .setDuration(90).start();
+
+            } else if(
+                action==android.view.MotionEvent.ACTION_UP ||
+                action==android.view.MotionEvent.ACTION_CANCEL
+            ) {
+                v.animate().scaleX(1f).scaleY(1f)
+                    .setDuration(180).start();
+            }
+
+            return false;
+        });
+
+        return icon;
+    }
+
+    private void configureWindow() {
+
+        android.view.Window window=getWindow();
+
+        window.addFlags(
+            android.view.WindowManager.LayoutParams
+                .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+
+        if(android.os.Build.VERSION.SDK_INT>=29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+
+        if(android.os.Build.VERSION.SDK_INT>=28) {
+
+            android.view.WindowManager.LayoutParams attrs=
+                window.getAttributes();
+
+            attrs.layoutInDisplayCutoutMode=
+                android.view.WindowManager.LayoutParams
+                    .LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+
+            window.setAttributes(attrs);
+        }
+
+        if(android.os.Build.VERSION.SDK_INT>=30) {
+
+            window.setDecorFitsSystemWindows(false);
+
+            android.view.WindowInsetsController controller=
+                window.getInsetsController();
+
+            if(controller!=null) {
+                controller.setSystemBarsAppearance(
+                    0,
+                    android.view.WindowInsetsController
+                        .APPEARANCE_LIGHT_STATUS_BARS |
+                    android.view.WindowInsetsController
+                        .APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+
+        } else {
+
+            window.getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    private void installInsets() {
+
+        stage.setOnApplyWindowInsetsListener((v,insets) -> {
+
+            if(android.os.Build.VERSION.SDK_INT>=30) {
+
+                android.graphics.Insets bars=
+                    insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() |
+                        android.view.WindowInsets.Type.displayCutout());
+
+                safeTop=bars.top;
+                safeBottom=bars.bottom;
+                safeLeft=bars.left;
+                safeRight=bars.right;
+
+                keyboardVisible=insets.isVisible(
+                    android.view.WindowInsets.Type.ime());
+
+                imeBottom=insets.getInsets(
+                    android.view.WindowInsets.Type.ime()).bottom;
+
+            } else {
+
+                safeTop=insets.getStableInsetTop();
+                safeBottom=insets.getStableInsetBottom();
+                safeLeft=insets.getStableInsetLeft();
+                safeRight=insets.getStableInsetRight();
+
+                imeBottom=insets.getSystemWindowInsetBottom();
+
+                keyboardVisible=
+                    imeBottom-safeBottom>dp(100);
+            }
+
+            updateFocus();
+            updateSafeArea();
+
+            return insets;
+        });
+
+        if(android.os.Build.VERSION.SDK_INT>=30) {
+
+            stage.setWindowInsetsAnimationCallback(
+                new android.view.WindowInsetsAnimation.Callback(
+                    android.view.WindowInsetsAnimation.Callback
+                        .DISPATCH_MODE_CONTINUE_ON_SUBTREE
+                ) {
+
+                    @Override
+                    public android.view.WindowInsets onProgress(
+                        android.view.WindowInsets insets,
+                        java.util.List<
+                            android.view.WindowInsetsAnimation
+                        > animations
+                    ) {
+
+                        imeBottom=insets.getInsets(
+                            android.view.WindowInsets.Type.ime()
+                        ).bottom;
+
+                        updateSafeArea();
+
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(
+                        android.view.WindowInsetsAnimation a
+                    ) {
+                        stage.requestApplyInsets();
+                        followResponse();
+                    }
+                });
+        }
+
+        stage.getViewTreeObserver()
+            .addOnGlobalLayoutListener(() -> {
+
+                if(android.os.Build.VERSION.SDK_INT<30) {
+
+                    stage.getWindowVisibleDisplayFrame(
+                        visibleFrame);
+
+                    int hidden=stage.getRootView().getHeight()
+                        -visibleFrame.bottom;
+
+                    keyboardVisible=hidden>dp(150);
+                    imeBottom=keyboardVisible?hidden:0;
+
+                    updateFocus();
+                }
+
+                updateSafeArea();
+            });
+
+        input.setOnFocusChangeListener(
+            (v,focused) -> updateFocus());
+
+        scroll.addOnLayoutChangeListener(
+            (v,l,t,r,b,ol,ot,orr,ob) -> {
+
+                if(b-t!=ob-ot && followStream &&
+                    !settingsOpen && !navigationOpen) {
+
+                    followResponse();
+                }
+            });
+
+        stage.requestApplyInsets();
+    }
+
+    private void safePadding(
+        View v,int l,int t,int r,int b
+    ) {
+
+        if(v==null) return;
+
+        if(v.getPaddingLeft()!=l ||
+            v.getPaddingTop()!=t ||
+            v.getPaddingRight()!=r ||
+            v.getPaddingBottom()!=b) {
+
+            v.setPadding(l,t,r,b);
+        }
+    }
+
+    private void updateSafeArea() {
+
+        if(stage==null || root==null) return;
+
+        int bottom=Math.max(safeBottom,imeBottom);
+
+        // Account for windows already resized by Android.
+
+        int[] location=new int[2];
+        stage.getLocationOnScreen(location);
+
+        int alreadyExcluded=Math.max(0,
+            stage.getRootView().getHeight()
+            -location[1]-stage.getHeight());
+
+        bottom=Math.max(0,bottom-alreadyExcluded);
+
+        safePadding(root,
+            dp(14)+safeLeft,
+            dp(focusMode?4:12)+safeTop,
+            dp(14)+safeRight,
+            dp(focusMode?4:8)+bottom);
+
+        safePadding(navigation,
+            dp(20)+safeLeft,
+            dp(18)+safeTop,
+            dp(20)+safeRight,
+            dp(16)+bottom);
+
+        safePadding(awakening,
+            dp(20)+safeLeft,
+            safeTop,
+            dp(20)+safeRight,
+            safeBottom);
+    }
+
+    private void updateFocus() {
+
+        if(input==null || orb==null) return;
+
+        boolean next=keyboardVisible &&
+            input.hasFocus() &&
+            !settingsOpen &&
+            !navigationOpen &&
+            !startupActive;
+
+        if(next==focusMode) return;
+
+        focusMode=next;
+
+        int visibility=next?View.GONE:View.VISIBLE;
+
+        View[] items={
+            menuButton,settingsButton,status,footer
+        };
+
+        for(View item:items) {
+
+            item.animate().cancel();
+            item.setAlpha(1f);
+            item.setVisibility(visibility);
+
+            if(!next && appearance.motion()) {
+                item.setAlpha(0f);
+                item.animate().alpha(1f)
+                    .setDuration(200).start();
+            }
+        }
+
+        orb.setVisibility(
+            next || settingsOpen
+                ?View.GONE:View.VISIBLE);
+
+        updateSafeArea();
+        updateGraphics();
+
+        followResponse();
+    }
+
+    private void updateGraphics() {
+
+        if(aurora!=null) {
+            aurora.state(
+                foreground,busy,
+                focusMode,startupActive);
+        }
+
+        if(orb!=null) {
+            orb.running(
+                foreground &&
+                !focusMode &&
+                !settingsOpen &&
+                !navigationOpen &&
+                !startupActive);
+        }
+
+        if(awakeningOrb!=null) {
+            awakeningOrb.running(
+                foreground && startupActive);
+        }
+    }
+
+    private void showAwakening() {
+
+        if(awakening!=null) return;
+
+        startupActive=true;
+
+        awakening=new FrameLayout(this);
+
+        awakening.setClickable(true);
+        awakening.setFocusableInTouchMode(true);
+
+        LinearLayout centre=new LinearLayout(this);
+
+        centre.setOrientation(LinearLayout.VERTICAL);
+        centre.setGravity(Gravity.CENTER);
+
+        awakeningOrb=new LivingGlass(this,appearance);
+        awakeningOrb.thinking(true);
+
+        centre.addView(awakeningOrb,
+            new LinearLayout.LayoutParams(
+                dp(166),dp(166)));
+
+        TextView name=text("ZEENA",36);
+        name.setLetterSpacing(.24f);
+        name.setGravity(Gravity.CENTER);
+
+        centre.addView(name);
+
+        TextView subtitle=text(
+            "PERSONAL INTELLIGENCE",11);
+
+        subtitle.setLetterSpacing(.17f);
+        subtitle.setTextColor(appearance.muted());
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0,dp(10),0,dp(24));
+
+        centre.addView(subtitle);
+
+        awakeningProgress=new ProgressBar(
+            this,null,
+            android.R.attr.progressBarStyleHorizontal);
+
+        awakeningProgress.setIndeterminate(true);
+
+        awakeningProgress.setIndeterminateTintList(
+            android.content.res.ColorStateList.valueOf(
+                appearance.accent()));
+
+        centre.addView(awakeningProgress,
+            new LinearLayout.LayoutParams(
+                dp(180),dp(4)));
+
+        awakeningStatus=text(
+            "Awakening Zeena...",13);
+
+        awakeningStatus.setGravity(Gravity.CENTER);
+        awakeningStatus.setPadding(
+            dp(12),dp(18),dp(12),dp(18));
+
+        centre.addView(awakeningStatus);
+
+        awakeningRetry=button("Retry intelligence");
+        awakeningRetry.setVisibility(View.GONE);
+
+        awakeningRetry.setOnClickListener(v -> {
+
+            awakeningRetry.setVisibility(View.GONE);
+            awakeningContinue.setVisibility(View.GONE);
+            awakeningProgress.setVisibility(View.VISIBLE);
+
+            startupStage("Retrying intelligence...");
+            checkEngine();
+        });
+
+        centre.addView(awakeningRetry,
+            new LinearLayout.LayoutParams(
+                dp(220),dp(46)));
+
+        awakeningContinue=button("Continue to Zeena");
+        awakeningContinue.setVisibility(View.GONE);
+
+        awakeningContinue.setOnClickListener(
+            v -> dismissAwakening());
+
+        centre.addView(awakeningContinue,
+            new LinearLayout.LayoutParams(
+                dp(220),dp(46)));
+
+        awakening.addView(centre,
+            new FrameLayout.LayoutParams(
+                -1,-2,Gravity.CENTER));
+
+        TextView version=text(
+            "MFDOOMED  ·  V0.8 ALPHA 5",10);
+
+        version.setGravity(Gravity.CENTER);
+        version.setTextColor(appearance.muted());
+        version.setPadding(0,0,0,dp(16));
+
+        awakening.addView(version,
+            new FrameLayout.LayoutParams(
+                -1,-2,Gravity.BOTTOM));
+
+        root.setVisibility(View.INVISIBLE);
+
+        stage.addView(awakening,
+            new FrameLayout.LayoutParams(-1,-1));
+
+        awakening.requestFocus();
+
+        updateSafeArea();
+        updateGraphics();
+
+        if(appearance.motion()) {
+
+            centre.setAlpha(0f);
+
+            centre.animate().alpha(1f)
+                .setDuration(350).start();
+        }
+    }
+
+    private void startupStage(String message) {
+
+        if(startupActive && awakeningStatus!=null) {
+            awakeningStatus.setText(message);
+        }
+    }
+
+    private void startupFailure(String message) {
+
+        if(!startupActive) return;
+
+        startupStage(message);
+
+        awakeningProgress.setVisibility(View.GONE);
+        awakeningRetry.setVisibility(View.VISIBLE);
+        awakeningContinue.setVisibility(View.VISIBLE);
+
+        if(awakeningOrb!=null)
+            awakeningOrb.thinking(false);
+    }
+
+    private void dismissAwakening() {
+
+        if(awakening==null) return;
+
+        FrameLayout old=awakening;
+        LivingGlass oldOrb=awakeningOrb;
+
+        awakening=null;
+        awakeningOrb=null;
+        startupActive=false;
+
+        if(oldOrb!=null) oldOrb.running(false);
+
+        root.setVisibility(View.VISIBLE);
+        root.requestFocus();
+
+        updateGraphics();
+        updateSafeArea();
+
+        if(appearance.motion()) {
+
+            root.setAlpha(0f);
+
+            root.animate().alpha(1f)
+                .setDuration(280).start();
+
+            old.animate().alpha(0f)
+                .setDuration(280)
+                .withEndAction(
+                    () -> stage.removeView(old))
+                .start();
+
+        } else {
+            stage.removeView(old);
+        }
+
+        followResponse();
     }
 
     private TextView bubble(String value, boolean user) {
@@ -352,6 +895,8 @@ public class MainActivity extends Activity {
 
     private void toggleSettings() {
         settingsOpen = !settingsOpen;
+        updateFocus();
+        updateGraphics();
 
         scroll.setVisibility(
             settingsOpen ? View.GONE : View.VISIBLE
@@ -369,8 +914,9 @@ public class MainActivity extends Activity {
             settingsOpen ? View.VISIBLE : View.GONE
         );
 
-        settingsButton.setText(
-            settingsOpen ? "×" : "⚙︎"
+        
+        ((CrystalIcon)settingsButton).symbol(
+            settingsOpen?"close":"settings"
         );
 
         settingsButton.setContentDescription(
@@ -405,7 +951,15 @@ public class MainActivity extends Activity {
 
     private void applyAppearance() {
 
-        root.setBackground(new AtmosphericGlass(appearance));
+        updateGraphics();
+
+        if(aurora!=null) aurora.invalidate();
+
+        menuButton.invalidate();
+        settingsButton.invalidate();
+        send.invalidate();
+
+        root.setBackgroundColor(Color.TRANSPARENT);
 
         input.setHintTextColor(appearance.muted());
         footer.setTextColor(appearance.muted());
@@ -413,9 +967,9 @@ public class MainActivity extends Activity {
         menuButton.setBackground(
             appearance.glass(dp(20),dp(1),false));
 
-        getWindow().setStatusBarColor(appearance.surface());
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
 
-        getWindow().setNavigationBarColor(appearance.surface());
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         settingsButton.setBackground(
             appearance.glass(dp(24),dp(1),settingsOpen)
@@ -456,12 +1010,17 @@ public class MainActivity extends Activity {
         orb.setAlpha(1f);
         orb.setScaleX(1f);
         orb.setScaleY(1f);
-        orb.running(!settingsOpen);
+        updateGraphics();
         orb.invalidate();
     }
 
     @Override
     public void onBackPressed() {
+
+        if(startupActive) {
+            if(!busy) dismissAwakening();
+            return;
+        }
         if(navigationOpen) {
             closeNavigation();
             return;
@@ -475,6 +1034,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        foreground=false;
+        updateGraphics();
         if(orb!=null) orb.running(false);
         if(breathing != null) breathing.cancel();
         super.onPause();
@@ -482,6 +1043,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onResume() {
+        foreground=true;
+        updateGraphics();
         if(orb!=null) orb.running(true);
         super.onResume();
         if(appearance != null && orb != null) {
@@ -565,6 +1128,8 @@ public class MainActivity extends Activity {
 
         hideKeyboard();
         navigationOpen = true;
+        updateFocus();
+        updateGraphics();
         orb.running(false);
 
         navigation = new LinearLayout(this);
@@ -582,7 +1147,7 @@ public class MainActivity extends Activity {
         heading.addView(name,
             new LinearLayout.LayoutParams(0,dp(56),1));
 
-        Button close = button("×");
+        Button close = iconButton("close","Close conversations");
         close.setTextSize(26);
 
         heading.addView(close,
@@ -674,7 +1239,7 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-1,dp(50)));
 
         TextView version = text(
-            "ZEENA MOBILE V0.8 ALPHA 4",11);
+            "ZEENA MOBILE V0.8 ALPHA 5",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -704,6 +1269,7 @@ public class MainActivity extends Activity {
             return true;
         });
 
+        updateSafeArea();
         stage.addView(navigation,
             new FrameLayout.LayoutParams(-1,-1));
 
@@ -729,7 +1295,9 @@ public class MainActivity extends Activity {
         if(!navigationOpen) return;
 
         navigationOpen=false;
-        orb.running(!settingsOpen);
+        updateFocus();
+        updateGraphics();
+        updateGraphics();
         hideKeyboard();
 
         LinearLayout old=navigation;
@@ -989,94 +1557,134 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void checkEngine() {
-        if (busy) return;
 
-        if (!EngineRouter.exists(this)) {
-            engineReady = false;
+    private void checkEngine() {
+
+        if(busy) return;
+
+        startupStage("Checking local AI model...");
+
+        if(!EngineRouter.exists(this)) {
+
+            engineReady=false;
 
             status.setText(
-                "Offline setup - Import AI model"
-            );
+                "Offline setup - Import AI model");
 
             reconnect.setText("Import model");
+
+            startupFailure(
+                "No local model found.\nContinue to import a model.");
+
             finishRequest();
             return;
         }
 
-        busy = true;
-        engineReady = false;
+        busy=true;
+        engineReady=false;
 
         send.setEnabled(false);
         reconnect.setEnabled(false);
         clear.setEnabled(false);
 
-        status.setText("Starting " + EngineRouter.name(this) + "...");
+        status.setText(
+            "Starting "+EngineRouter.name(this)+"...");
+
+        startupStage(
+            "Initialising "+EngineRouter.name(this)+"...");
+
+        updateGraphics();
 
         worker.execute(() -> {
-            long started =
-                SystemClock.elapsedRealtime();
+
+            long started=SystemClock.elapsedRealtime();
 
             try {
+
                 EngineRouter.start(
-                    getApplicationContext()
-                );
+                    getApplicationContext());
 
                 runOnUiThread(() -> {
-                    if (!isDestroyed()) {
-                        status.setText(
-                            "Running AI self-test..."
-                        );
-                    }
+
+                    if(isDestroyed()) return;
+
+                    status.setText(
+                        "Running AI self-test...");
+
+                    startupStage(
+                        "Running intelligence self-test...");
                 });
 
-                String test = EngineRouter.selfTest();
+                String test=EngineRouter.selfTest();
 
-                double seconds =
-                    (SystemClock.elapsedRealtime()
-                    - started) / 1000.0;
+                boolean passed=test!=null &&
+                    test.trim().equalsIgnoreCase(
+                        "ZEENA READY");
+
+                double seconds=
+                    (SystemClock.elapsedRealtime()-started)
+                    /1000.0;
+
+                String backend=EngineRouter.backend();
 
                 runOnUiThread(() -> {
-                    if (isDestroyed()) return;
 
-                    engineReady =
-                        test.trim().equalsIgnoreCase(
-                            "ZEENA READY"
-                        );
+                    if(isDestroyed()) return;
 
-                    reconnect.setText("AI model");
+                    engineReady=passed;
 
-                    status.setText(String.format(
-                        java.util.Locale.UK,
-                        EngineRouter.backend() + " | Ready %.2fs",
-                        seconds
-                    ));
+                    if(passed) {
 
-                    if (!test.trim().equalsIgnoreCase(
-                            "ZEENA READY")) {
+                        reconnect.setText("AI model");
+
+                        status.setText(String.format(
+                            java.util.Locale.UK,
+                            backend+" | Ready %.2fs",
+                            seconds));
+
+                        startupStage("Zeena is ready");
+
+                        finishRequest();
+                        dismissAwakening();
+
+                    } else {
+
+                        reconnect.setText("Retry engine");
+
+                        status.setText("AI self-test failed");
+
                         bubble(
-                            "Engine loaded. Self-test "
-                            + "returned: " + test,
-                            false
-                        );
-                    }
+                            "Engine loaded, but self-test failed: "
+                            +String.valueOf(test),false);
 
-                    finishRequest();
+                        startupFailure(
+                            "Intelligence self-test failed.\n"
+                            +"Retry or continue to recovery.");
+
+                        finishRequest();
+                    }
                 });
 
-            } catch (Exception | LinkageError e) {
-                runOnUiThread(() -> {
-                    if (isDestroyed()) return;
+            } catch(Exception | LinkageError e) {
 
-                    engineReady = false;
+                runOnUiThread(() -> {
+
+                    if(isDestroyed()) return;
+
+                    engineReady=false;
+
                     reconnect.setText("Retry engine");
+
                     status.setText("Engine startup failed");
 
                     bubble(
                         e.getClass().getSimpleName()
-                        + ": " + e.getMessage(),
-                        false
-                    );
+                        +": "+e.getMessage(),false);
+
+                    startupFailure(
+                        "Startup failed: "
+                        +e.getClass().getSimpleName()
+                        +"\n"+String.valueOf(e.getMessage()));
 
                     finishRequest();
                 });
@@ -1117,6 +1725,7 @@ public class MainActivity extends Activity {
 
         status.setText("Generating response...");
         orb.thinking(true);
+        updateGraphics();
         long start=SystemClock.elapsedRealtime();
 
         String nativeAnswer =
@@ -1223,6 +1832,7 @@ public class MainActivity extends Activity {
     private void finishRequest() {
         if(orb!=null) orb.thinking(false);
         busy=false;
+        updateGraphics();
         send.setEnabled(true);
         reconnect.setEnabled(true);
         clear.setEnabled(true);
