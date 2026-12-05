@@ -43,7 +43,7 @@ public final class Velocity {
     public static int startupFps(Context c, Appearance a) {
         sample(c);
         if(!a.motion() || thermal>=3) return 0;
-        return saver?15:thermal>=2?30:60;
+        return saver?15:30;
     }
     public static int particles(Context c, Appearance a,int requested) {
         sample(c);
