@@ -79,6 +79,8 @@ public class MainActivity extends Activity {
 
     private JSONArray history = new JSONArray();
     private boolean busy = false;
+    private boolean scrollPending=false;
+    private final int[] safeLocation=new int[2];
 
     private int dp(float n) {
         return (int)(n *
@@ -713,7 +715,7 @@ public class MainActivity extends Activity {
 
         // Account for windows already resized by Android.
 
-        int[] location=new int[2];
+        int[] location=safeLocation;
         stage.getLocationOnScreen(location);
 
         int alreadyExcluded=Math.max(0,
@@ -1157,7 +1159,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         foreground=true;
         updateGraphics();
-        if(orb!=null) orb.running(true);
         super.onResume();
         if(appearance != null && orb != null) {
             applyAppearance();
@@ -1180,10 +1181,11 @@ public class MainActivity extends Activity {
     }
 
     private void followResponse() {
-        if(!followStream || navigationOpen) return;
-
-        scroll.post(() -> {
-            if(!followStream || isDestroyed()) return;
+        if(!followStream || navigationOpen || scrollPending) return;
+        scrollPending=true;
+        scroll.postOnAnimation(() -> {
+            scrollPending=false;
+            if(!followStream || navigationOpen || isDestroyed()) return;
 
             scroll.scrollTo(0,Math.max(0,
                 chat.getHeight()-scroll.getHeight()));
@@ -1878,6 +1880,7 @@ public class MainActivity extends Activity {
         }
 
         busy=true;
+        GlassMotion.inference(true);
         send.setEnabled(false);
         reconnect.setEnabled(false);
         clear.setEnabled(false);
@@ -1901,6 +1904,7 @@ public class MainActivity extends Activity {
         orb.thinking(true);
         updateGraphics();
         long start=SystemClock.elapsedRealtime();
+        final java.util.concurrent.atomic.AtomicLong firstToken=new java.util.concurrent.atomic.AtomicLong(0);
 
         String nativeAnswer =
             Intelligence.answer(this,value);
@@ -1940,12 +1944,13 @@ public class MainActivity extends Activity {
                 String answer =
                     EngineRouter.respond(
                         history, value, partial -> {
+                        firstToken.compareAndSet(0,SystemClock.elapsedRealtime());
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
-                            InkReveal.update(reply, ResponseRenderer.prepare(partial), appearance, firstChunk[0]);
+                            reply.setText(partial);
                             if(firstChunk[0]) {
                                 firstChunk[0]=false;
-                                GlassMotion.enter(reply,appearance);
+                                // Keep streaming updates static during inference.
                             }
                             followResponse();
                         });
@@ -1985,7 +1990,8 @@ public class MainActivity extends Activity {
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        EngineRouter.backend() + " | Response %.2fs",seconds
+                        EngineRouter.backend() + " | Response %.2fs | First update %s",seconds,
+                        firstToken.get()==0?"n/a":String.format(java.util.Locale.UK,"%.2fs",(firstToken.get()-start)/1000.0)
                     ));
 
                     finishRequest();
@@ -2012,6 +2018,7 @@ public class MainActivity extends Activity {
     private void finishRequest() {
         if(orb!=null) orb.thinking(false);
         busy=false;
+        GlassMotion.inference(false);
         updateGraphics();
         send.setEnabled(true);
         reconnect.setEnabled(true);
@@ -2022,6 +2029,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        GlassMotion.inference(false);
         worker.shutdown();
         super.onDestroy();
     }

@@ -8,8 +8,10 @@ import android.widget.*;
 import android.os.SystemClock;
 
 public final class GlassMotion {
+    private static boolean inference;
+    static void inference(boolean active){inference=active;}
     static boolean allowed(View v, Appearance a) {
-        return v.isShown() && Velocity.fps(v.getContext(),a)>0
+        return !inference && v.isShown() && Velocity.fps(v.getContext(),a)>0
             && android.animation.ValueAnimator.areAnimatorsEnabled();
     }
     static void material(View v,Appearance a,int radius,boolean active) {
@@ -82,7 +84,7 @@ public final class GlassMotion {
         @Override protected void onBoundsChange(Rect b){base.setBounds(b);}
         @Override public void draw(Canvas c){
             base.draw(c);long elapsed=SystemClock.uptimeMillis()-start;
-            if(elapsed>=8000 || !a.motion())return;
+            if(inference || elapsed>=8000 || !a.motion())return;
             Rect b=getBounds(); if(b.width()<3 || b.height()<3)return;
             float p=elapsed/8000f,x=b.left+b.width()*p;
             int tint=Appearance.mix(a.accent(),Color.WHITE,.55f);

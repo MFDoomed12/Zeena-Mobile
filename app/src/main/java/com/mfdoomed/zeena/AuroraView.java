@@ -288,8 +288,9 @@ public final class AuroraView extends View {
             getContext(),appearance,
             startup?32:appearance.particles());
 
-        // Retain stationary particles while busy.
-        // No continuous redraw during inference.
+        // Inference uses only the cached atmospheric lighting.
+        // Restore full artwork and particles when the request finishes.
+        if(busy && !startup) return;
 
         int color=Appearance.mix(
             appearance.accent(),Color.WHITE,.55f);

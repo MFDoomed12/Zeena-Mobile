@@ -135,16 +135,16 @@ object GemmaEngine {
                     override fun onMessage(message: Message) {
                         synchronized(output) {
                             val chunk = message.toString()
-                            val previous = output.toString()
+                            val previous = output
 
                             if (previous.isNotEmpty() &&
                                 chunk.length > previous.length &&
-                                chunk.startsWith(previous)) {
+                                chunk.length >= previous.length && (0 until previous.length).all { chunk[it] == previous[it] }) {
                                 cumulative = true
                             }
 
                             if (cumulative &&
-                                chunk.startsWith(previous)) {
+                                chunk.length >= previous.length && (0 until previous.length).all { chunk[it] == previous[it] }) {
                                 output.setLength(0)
                                 output.append(chunk)
                             } else {
@@ -152,7 +152,7 @@ object GemmaEngine {
                             }
                             val now = android.os.SystemClock.elapsedRealtime()
 
-                            if (now - lastUpdate >= 60L) {
+                            if (now - lastUpdate >= 150L) {
                                 lastUpdate = now
                                 update.accept(output.toString())
                             }
