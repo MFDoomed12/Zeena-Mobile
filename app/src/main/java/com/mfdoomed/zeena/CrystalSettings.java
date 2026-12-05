@@ -93,9 +93,9 @@ public final class CrystalSettings
         );
 
         addView(label("Settings",25));
-        addView(label("Appearance",18));
+        addView(label("Appearance",20));
         addView(label(
-            "Personalise your Zeena experience",13
+            "Choose your atmosphere",13
         ));
 
         for(int row=0;row<2;row++) {
@@ -115,35 +115,26 @@ public final class CrystalSettings
                 cell.setOrientation(VERTICAL);
                 cell.setGravity(Gravity.CENTER);
 
-                TextView swatch =
-                    label("●",32);
+                int colour=Color.parseColor(
+                    Appearance.COLORS[index]);
 
-                swatch.setGravity(Gravity.CENTER);
-                swatch.setTextColor(Color.parseColor(
-                    Appearance.COLORS[index]
-                ));
+                CrystalSphere swatch=
+                    new CrystalSphere(
+                        getContext(),colour,
+                        appearance.accent()==colour);
 
                 swatch.setContentDescription(
-                    Appearance.NAMES[index]
-                );
-
-                swatch.setBackground(
-                    appearance.glass(
-                        dp(28),dp(1),
-                        appearance.accent()
-                        == Color.parseColor(
-                            Appearance.COLORS[index])
-                    )
-                );
+                    Appearance.NAMES[index]);
 
                 cell.addView(swatch,
-                    new LayoutParams(dp(52),dp(52)));
+                    new LayoutParams(dp(60),dp(60)));
 
                 TextView name=label(
                     Appearance.NAMES[index],10
                 );
 
                 name.setGravity(Gravity.CENTER);
+                name.setPadding(0,dp(3),0,dp(8));
                 cell.addView(name);
 
                 cell.setOnClickListener(v -> {
@@ -156,7 +147,12 @@ public final class CrystalSettings
                     new LayoutParams(0,-2,1));
             }
 
-            addView(line);
+            LinearLayout.LayoutParams rowParams=
+                new LayoutParams(-1,-2);
+
+            rowParams.bottomMargin=dp(8);
+
+            addView(line,rowParams);
         }
 
         addView(label("Custom accent colour",15));
@@ -388,6 +384,6 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8.1",12));
+        addView(label("Zeena Mobile V0.8.2",12));
     }
 }

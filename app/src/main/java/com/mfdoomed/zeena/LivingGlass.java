@@ -15,6 +15,7 @@ public final class LivingGlass extends View {
     private final Path shape = new Path();
     private final Matrix matrix = new Matrix();
 
+    private final FlowClock flow=new FlowClock();
     private boolean thinking=false;
     private boolean running=true;
 
@@ -36,12 +37,22 @@ public final class LivingGlass extends View {
     }
 
     public void thinking(boolean value) {
+        if(thinking==value) return;
+
         thinking=value;
+
+        if(value) flow.pause();
+
         invalidate();
     }
 
     public void running(boolean value) {
+        if(running==value) return;
+
         running=value;
+
+        if(!value) flow.pause();
+
         invalidate();
     }
 
@@ -124,18 +135,16 @@ public final class LivingGlass extends View {
         boolean animate=appearance.motion()
             && running && !thinking && fps>0;
 
-        double t=animate
-            ? (SystemClock.elapsedRealtime()-started)/1000.0
-            : 0.0;
+        double t=flow.update(animate,1f);
 
         float cx=getWidth()/2f;
         float cy=getHeight()/2f;
 
         float r=Math.min(getWidth(),getHeight())*.36f;
 
-        float wave=thinking?.095f:.062f;
+        float wave=.062f;
 
-        if(animate) {
+        if(appearance.motion()) {
             cx+=(float)Math.sin(t*.7)*r*.045f;
             cy+=(float)Math.sin(t*.95)*r*.075f;
             r*=1f+(float)Math.sin(t*1.2)*.025f;
@@ -153,7 +162,7 @@ public final class LivingGlass extends View {
 
         shape.reset();
 
-        int points=fps>=60?96:fps>=30?64:40;
+        int points=64;
 
         for(int i=0;i<=points;i++) {
 

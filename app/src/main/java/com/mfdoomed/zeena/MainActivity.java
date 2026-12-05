@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8.1 | MFdoomed",10
+            "ZEENA MOBILE V0.8.2 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -381,7 +381,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.8.1\n\n"
+            + "V0.8.2\n\n"
             + writer.toString();
 
         try {
@@ -823,7 +823,8 @@ public class MainActivity extends Activity {
         if(aurora!=null) {
             aurora.state(
                 foreground,busy,
-                focusMode,startupActive);
+                focusMode || keyboardVisible,
+                startupActive);
         }
 
         if(orb!=null) {
@@ -936,7 +937,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.8.1",10);
+            "MFDOOMED  ·  V0.8.2",10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1295,7 +1296,8 @@ public class MainActivity extends Activity {
         navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.VERTICAL);
         navigation.setPadding(dp(20),dp(18),dp(20),dp(16));
-        navigation.setBackground(new AtmosphericGlass(appearance));
+        // Share the main Aurora renderer.
+        navigation.setBackgroundColor(Color.TRANSPARENT);
         navigation.setClickable(true);
 
         LinearLayout heading = new LinearLayout(this);
@@ -1314,7 +1316,12 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(dp(52),dp(52)));
 
         close.setOnClickListener(v -> closeNavigation());
-        navigation.addView(heading);
+        LinearLayout.LayoutParams headingParams=
+            new LinearLayout.LayoutParams(-1,-2);
+
+        headingParams.bottomMargin=dp(14);
+
+        navigation.addView(heading,headingParams);
 
         EditText search = new EditText(this);
         search.setSingleLine(true);
@@ -1385,8 +1392,12 @@ public class MainActivity extends Activity {
             chooseEngine();
         });
 
-        navigation.addView(models,
-            new LinearLayout.LayoutParams(-1,dp(50)));
+        LinearLayout.LayoutParams modelParams=
+            new LinearLayout.LayoutParams(-1,dp(50));
+
+        modelParams.bottomMargin=dp(12);
+
+        navigation.addView(models,modelParams);
 
         Button preferences = button("Settings & appearance");
 
@@ -1395,11 +1406,16 @@ public class MainActivity extends Activity {
             if(!settingsOpen) toggleSettings();
         });
 
-        navigation.addView(preferences,
-            new LinearLayout.LayoutParams(-1,dp(50)));
+        LinearLayout.LayoutParams preferenceParams=
+            new LinearLayout.LayoutParams(-1,dp(50));
+
+        preferenceParams.bottomMargin=dp(4);
+
+        navigation.addView(
+            preferences,preferenceParams);
 
         TextView version = text(
-            "ZEENA MOBILE V0.8.1",11);
+            "ZEENA MOBILE V0.8.2",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -1430,6 +1446,8 @@ public class MainActivity extends Activity {
         });
 
         updateSafeArea();
+        root.setVisibility(View.INVISIBLE);
+
         stage.addView(navigation,
             new FrameLayout.LayoutParams(-1,-1));
 
@@ -1438,14 +1456,16 @@ public class MainActivity extends Activity {
 
         if(appearance.motion()) {
 
-            navigation.setTranslationX(
-                -getResources().getDisplayMetrics().widthPixels);
+            navigation.setAlpha(0f);
+            navigation.setTranslationX(-dp(24));
 
             navigation.animate()
+                .alpha(1f)
                 .translationX(0)
-                .setDuration(320)
+                .setDuration(300)
                 .setInterpolator(
-                    new android.view.animation.DecelerateInterpolator(1.8f))
+                    new android.view.animation
+                        .DecelerateInterpolator(1.8f))
                 .start();
         }
     }
@@ -1455,28 +1475,54 @@ public class MainActivity extends Activity {
         if(!navigationOpen) return;
 
         navigationOpen=false;
-        updateFocus();
-        updateGraphics();
-        updateGraphics();
         hideKeyboard();
 
         LinearLayout old=navigation;
         navigation=null;
 
+        updateFocus();
+        updateGraphics();
+
         root.setImportantForAccessibility(
             View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+
+        if(old==null) {
+            root.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        old.animate().cancel();
+        old.setClickable(false);
 
         if(appearance.motion()) {
 
             old.animate()
-                .translationX(
-                    -getResources().getDisplayMetrics().widthPixels)
-                .setDuration(260)
-                .withEndAction(() -> stage.removeView(old))
+                .alpha(0f)
+                .translationX(-dp(24))
+                .setDuration(220)
+                .withEndAction(() -> {
+
+                    stage.removeView(old);
+
+                    if(navigationOpen) return;
+
+                    root.setVisibility(View.VISIBLE);
+                    root.setAlpha(0f);
+
+                    root.animate()
+                        .alpha(1f)
+                        .setDuration(200)
+                        .start();
+
+                    followResponse();
+                })
                 .start();
 
         } else {
+
             stage.removeView(old);
+            root.setVisibility(View.VISIBLE);
+            followResponse();
         }
     }
 
@@ -1678,6 +1724,7 @@ public class MainActivity extends Activity {
         clear.setEnabled(false);
 
         status.setText("Importing AI model... 0%");
+        updateGraphics();
 
         worker.execute(() -> {
             try {

@@ -25,6 +25,8 @@ public final class AuroraView extends View {
     private int cacheAccent;
     private int cacheIntensity=-1;
     private int cacheWidth,cacheHeight;
+    private final FlowClock flow=new FlowClock();
+    private final RectF bitmapBounds=new RectF();
     private double frozenTime=0;
 
     private Shader light;
@@ -66,6 +68,8 @@ public final class AuroraView extends View {
         boolean running,boolean busy,
         boolean focus,boolean startup
     ) {
+        if(!running || busy) flow.pause();
+
         this.running=running;
         this.busy=busy;
         this.focus=focus;
@@ -175,11 +179,8 @@ public final class AuroraView extends View {
 
         if(startup) fps=Math.min(fps,30);
 
-        if(motion) {
-            frozenTime=
-                (SystemClock.elapsedRealtime()-started)
-                /1000.0*appearance.auroraSpeed()/50.0;
-        }
+        frozenTime=flow.update(
+            motion,appearance.auroraSpeed()/50f);
 
         double t=frozenTime;
 
@@ -216,14 +217,29 @@ public final class AuroraView extends View {
         paint.setColor(Color.WHITE);
         paint.setFilterBitmap(true);
 
+        bitmapBounds.set(0,0,w,h);
+
         canvas.drawBitmap(
             atmosphereCache,null,
-            new RectF(0,0,w,h),paint);
+            bitmapBounds,paint);
 
         // Only Ultra Visuals renders moving gradients.
         // Never do this during inference or thermal limits.
         if(motion && fps>=60) {
-            drawLighting(canvas,w,h,t);
+
+            int alpha=(int)(255*flow.energy());
+
+            if(alpha>=250) {
+                drawLighting(canvas,w,h,t);
+            } else if(alpha>0) {
+
+                int layer=canvas.saveLayerAlpha(
+                    0,0,w,h,alpha);
+
+                drawLighting(canvas,w,h,t);
+
+                canvas.restoreToCount(layer);
+            }
         }
 
         float density=getResources()
@@ -233,7 +249,8 @@ public final class AuroraView extends View {
             getContext(),appearance,
             startup?32:appearance.particles());
 
-        if(busy) count=0;
+        // Retain stationary particles while busy.
+        // No continuous redraw during inference.
 
         int color=Appearance.mix(
             appearance.accent(),Color.WHITE,.55f);
