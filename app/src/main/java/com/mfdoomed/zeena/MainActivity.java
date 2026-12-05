@@ -1004,19 +1004,23 @@ public class MainActivity extends Activity {
         updateGraphics();
         updateSafeArea();
 
-        if(appearance.motion()) {
-
+        if(appearance.motion() && Velocity.startupFps(this,appearance)>0) {
             root.setAlpha(0f);
-
-            root.animate().alpha(1f)
-                .setDuration(280).start();
-
-            old.animate().alpha(0f)
-                .setDuration(280)
-                .withEndAction(
-                    () -> stage.removeView(old))
-                .start();
-
+            root.setTranslationY(dp(12));
+            root.animate().alpha(1f).translationY(0f).setDuration(420)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+            if(oldOrb!=null) {
+                int[] from=new int[2],to=new int[2];
+                oldOrb.getLocationInWindow(from);
+                orb.getLocationInWindow(to);
+                float scale=orb.getWidth()>0 && oldOrb.getWidth()>0?(float)orb.getWidth()/oldOrb.getWidth():.5f;
+                oldOrb.animate().translationX(to[0]+orb.getWidth()/2f-from[0]-oldOrb.getWidth()/2f)
+                    .translationY(to[1]+orb.getHeight()/2f-from[1]-oldOrb.getHeight()/2f)
+                    .scaleX(scale).scaleY(scale).setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+            }
+            old.animate().alpha(0f).setDuration(420)
+                .withEndAction(()->stage.removeView(old)).start();
         } else {
             stage.removeView(old);
         }

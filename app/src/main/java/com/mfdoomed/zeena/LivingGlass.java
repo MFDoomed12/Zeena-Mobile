@@ -227,7 +227,10 @@ public final class LivingGlass extends View {
         canvas.restore();
 
         if(animate && isShown()) {
-            postInvalidateDelayed(Math.max(16,1000/Math.max(1,fps)));
+            if(fps>=60) postInvalidateOnAnimation();
+            else postInvalidateOnAnimation(Math.max(0,1000/Math.max(1,fps)-16));
+        } else if(running && !thinking && appearance.motion() && fps==0 && isShown()) {
+            postInvalidateDelayed(2000);
         }
     }
 }

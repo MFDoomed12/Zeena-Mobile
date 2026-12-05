@@ -265,7 +265,7 @@ public final class AuroraView extends View {
 
         // Only Ultra Visuals renders moving gradients.
         // Never do this during inference or thermal limits.
-        if(motion && fps>=60) {
+        if(motion && !startup && fps>=60 && Velocity.richLighting(getContext(),appearance)) {
 
             int alpha=(int)(255*flow.energy());
 
@@ -287,7 +287,7 @@ public final class AuroraView extends View {
 
         int count=Velocity.particles(
             getContext(),appearance,
-            startup?(busy?5:10):appearance.particles());
+            startup?(busy?3:6):appearance.particles());
 
         // Inference uses only the cached atmospheric lighting.
         // Restore full artwork and particles when the request finishes.
@@ -390,11 +390,15 @@ public final class AuroraView extends View {
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
 
+        if(motion) Velocity.frame();
         if(motion && isShown()) {
 
             long delay=Math.max(16,1000/Math.max(1,fps));
 
-            postInvalidateDelayed(delay);
+            if(fps>=60) postInvalidateOnAnimation();
+            else postInvalidateOnAnimation(Math.max(0,delay-16));
+        } else if(running && appearance.motion() && fps==0 && isShown()) {
+            postInvalidateDelayed(2000);
         }
     }
 }

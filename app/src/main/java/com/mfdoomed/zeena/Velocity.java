@@ -33,60 +33,38 @@ public final class Velocity {
         }
     }
 
-    public static int fps(
-        Context context,Appearance appearance
-    ) {
-
-        sample(context);
-
-        if(!appearance.motion()) return 0;
-
-        if(thermal>=3) return 0;
-
-        if(saver || thermal>=2) return 15;
-
-        switch(appearance.performance()) {
-            case 0: return 15;
-            case 2: return 60;
-            default: return 30;
-        }
+    private static int requested(Appearance a) { return a.performance()==0?30:60; }
+    public static int fps(Context c, Appearance a) {
+        sample(c);
+        if(!a.motion() || thermal>=3) return 0;
+        if(saver) return 15;
+        return thermal>=2 ? Math.min(requested(a),a.performance()==0?15:30) : requested(a);
     }
-
-    public static int startupFps(Context context, Appearance appearance) {
-        sample(context);
-        if(!appearance.motion() || thermal>=3) return 0;
-        return saver || thermal>=2 ? 15 : 30;
+    public static int startupFps(Context c, Appearance a) {
+        sample(c);
+        if(!a.motion() || thermal>=3) return 0;
+        return saver?15:thermal>=2?30:60;
     }
-
-    public static int particles(
-        Context context,Appearance appearance,
-        int requested
-    ) {
-
-        int fps=fps(context,appearance);
-
-        if(fps<=15) return Math.min(requested,8);
-        if(fps<=30) return Math.min(requested,24);
-
-        return requested;
+    public static int particles(Context c, Appearance a,int requested) {
+        sample(c);
+        int cap=thermal>=2||saver?8:a.performance()==0?8:a.performance()==1?20:80;
+        return Math.min(requested,cap);
     }
-
-    public static String diagnostics(
-        Context context,Appearance appearance
-    ) {
-
-        sample(context);
-
-        return "Idle target: "+fps(context,appearance)
-            +" FPS\nBattery saver: "
-            +(saver?"On":"Off")
-            +"\nThermal status: "
-            +(Build.VERSION.SDK_INT>=29
-                ?new String[]{
-                    "Normal","Light","Moderate",
-                    "Severe","Critical",
-                    "Emergency","Shutdown"
-                }[Math.max(0,Math.min(6,thermal))]
-                :"Unavailable");
+    public static boolean richLighting(Context c,Appearance a) {
+        sample(c); return !saver && thermal<2 && a.performance()==2;
+    }
+    private static long lastFrame=0, windowStart=0;
+    private static int frames=0;
+    private static float measured=0;
+    public static void frame() {
+        long now=SystemClock.elapsedRealtime();
+        if(now-lastFrame>500) {windowStart=now;frames=0;measured=0;}
+        lastFrame=now; frames++;
+        if(now-windowStart>=1000) {measured=frames*1000f/(now-windowStart);frames=0;windowStart=now;}
+    }
+    public static String diagnostics(Context c,Appearance a) {
+        int target=fps(c,a);
+        String reason=!a.motion()?"Motion disabled":thermal>=3?"Thermal protection":saver?"Battery saver":thermal>=2?"Moderate heat":"Profile";
+        return "Requested: "+requested(a)+" FPS\nIdle target: "+target+" FPS\nStartup target: "+startupFps(c,a)+" FPS\nAurora draw rate: "+(SystemClock.elapsedRealtime()-lastFrame>500||measured==0?"Not sampled":Math.round(measured)+" FPS")+"\nLimit: "+reason+"\nBattery saver: "+(saver?"On":"Off")+"\nThermal status: "+(Build.VERSION.SDK_INT>=29?new String[]{"Normal","Light","Moderate","Severe","Critical","Emergency","Shutdown"}[Math.max(0,Math.min(6,thermal))]:"Unavailable");
     }
 }
