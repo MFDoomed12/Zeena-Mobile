@@ -147,6 +147,8 @@ public final class Appearance {
     public void natureOpacity(int v) { prefs.edit().putInt("eden_opacity",v).apply(); }
     public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
     public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
+    public int eyeOpacity(){return Math.max(0,Math.min(100,prefs.getInt("eye_opacity",65)));}
+    public void eyeOpacity(int v){prefs.edit().putInt("eye_opacity",v).apply();}
     public int outlineOpacity(){return prefs.getInt("outline_opacity",15);}
     public void outlineOpacity(int v){prefs.edit().putInt("outline_opacity",v).apply();}
     public int outlineGlow(){return prefs.getInt("outline_glow",40);}

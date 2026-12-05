@@ -4,23 +4,26 @@ import android.graphics.*;
 import android.net.Uri;
 import java.io.*;
 public final class HashiraOutline {
- private Bitmap bitmap; private int key=-1; private long stamp=-1;
+ private Bitmap bitmap,eyes; private int eyeKey=-1; private long eyeStamp=-1; private int key=-1; private long stamp=-1;
  private final Paint p=new Paint(3); private final RectF dst=new RectF();
  public static File file(Context c,int k){return new File(c.getFilesDir(),"hashira_outline_"+k+".png");}
- public static void importPng(Context c,Uri uri,int k)throws IOException{
+ public static File eyeFile(Context c,int k){return new File(c.getFilesDir(),"hashira_eyes_"+k+".png");}
+ public static void importPng(Context c,Uri uri,int k,boolean eye)throws IOException{
   BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
   try(InputStream in=c.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,o);}
   if(o.outWidth<1||o.outHeight<1||!"image/png".equals(o.outMimeType))throw new IOException("Choose a transparent PNG");
   o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1600)o.inSampleSize*=2;o.inJustDecodeBounds=false;
   Bitmap b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=BitmapFactory.decodeStream(in,null,o);}
   if(b==null)throw new IOException("Invalid image");
-  File dest=file(c,k),tmp=File.createTempFile("outline", ".tmp",c.getFilesDir());
+  File dest=eye?eyeFile(c,k):file(c,k),tmp=File.createTempFile("outline", ".tmp",c.getFilesDir());
   try{try(FileOutputStream out=new FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Write failed");}if(!tmp.renameTo(dest))throw new IOException("Save failed");}finally{b.recycle();tmp.delete();}
  }
  public void draw(Canvas c,Context ctx,Appearance a,float w,float h,double t,boolean dim){
   int k=a.demon();File f=file(ctx,k);long modified=f.lastModified();
   if(k!=key||modified!=stamp){key=k;stamp=modified;bitmap=modified==0?null:BitmapFactory.decodeFile(f.getPath());}
-  if(bitmap==null||a.outlineOpacity()==0)return;
+  if(bitmap==null)return;
+  File ef=eyeFile(ctx,k);long em=ef.lastModified();
+  if(k!=eyeKey||em!=eyeStamp){eyeKey=k;eyeStamp=em;eyes=em==0?null:BitmapFactory.decodeFile(ef.getPath());}
   float bh=h*.82f,bw=bh*bitmap.getWidth()/bitmap.getHeight();if(bw>w*.95f){bw=w*.95f;bh=bw*bitmap.getHeight()/bitmap.getWidth();}
   float left=(w-bw)*a.outlinePosition()/2f,top=h-bh-h*.04f;dst.set(left,top,left+bw,top+bh);
   int color=k==6?0xffbbbbbb:a.accent();float pulse=a.outlineBreathing()?(float)(.9+.1*Math.sin(t*1.4)):1;
@@ -29,5 +32,6 @@ public final class HashiraOutline {
   float spread=ctx.getResources().getDisplayMetrics().density*2;
   p.setAlpha(alpha*a.outlineGlow()/400);for(int i=0;i<8&&a.outlineGlow()>0;i++){c.save();c.translate((float)Math.cos(i*Math.PI/4)*spread,(float)Math.sin(i*Math.PI/4)*spread);c.drawBitmap(bitmap,null,dst,p);c.restore();}
   p.setAlpha(alpha);c.drawBitmap(bitmap,null,dst,p);p.setColorFilter(null);
+  if(eyes!=null && eyes.getWidth()==bitmap.getWidth() && eyes.getHeight()==bitmap.getHeight() && a.outlineOpacity()>0){p.setAlpha((int)(255*a.eyeOpacity()/100f*(dim?.55f:1)));c.drawBitmap(eyes,null,dst,p);}
  }
 }

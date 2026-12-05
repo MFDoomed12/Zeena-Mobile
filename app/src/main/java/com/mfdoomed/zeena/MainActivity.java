@@ -1646,10 +1646,12 @@ public class MainActivity extends Activity {
     }
 
     private int outlineTarget=0;
-    public void pickOutline(){
+    public void pickOutline(){pickPortrait(false);}
+    public void pickEyes(){pickPortrait(true);}
+    private void pickPortrait(boolean eyes){
         outlineTarget=appearance.demon();
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/png");intent.addCategory(Intent.CATEGORY_OPENABLE);
-        try{startActivityForResult(intent,602);}catch(Exception e){android.widget.Toast.makeText(this,"File picker unavailable",0).show();}
+        try{startActivityForResult(intent,eyes?603:602);}catch(Exception e){android.widget.Toast.makeText(this,"File picker unavailable",0).show();}
     }
     private String installedVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
     @Override
@@ -1660,10 +1662,10 @@ public class MainActivity extends Activity {
             requestCode, resultCode, data
         );
 
-        if(requestCode==602){
+        if(requestCode==602||requestCode==603){
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
                 final Uri chosen=data.getData(); final int target=outlineTarget;
-                new Thread(()->{try{HashiraOutline.importPng(this,chosen,target);runOnUiThread(()->{if(!isDestroyed()){aurora.invalidate();android.widget.Toast.makeText(this,"Outline imported",0).show();}});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Outline import failed: "+e.getMessage(),1).show());}}).start();
+                new Thread(()->{try{HashiraOutline.importPng(this,chosen,target,requestCode==603);runOnUiThread(()->{if(!isDestroyed()){aurora.invalidate();android.widget.Toast.makeText(this,requestCode==603?"Eyes imported":"Outline imported",0).show();}});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Outline import failed: "+e.getMessage(),1).show());}}).start();
             }return;
         }
         if (requestCode != PICK_MODEL
