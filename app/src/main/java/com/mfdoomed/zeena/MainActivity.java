@@ -85,35 +85,41 @@ public class MainActivity extends Activity {
     private final class FluidWriter implements Runnable {
         final TextView view;
         String target="";
+        CharSequence formatted="";
         int shown=0;
+        long last=0;
+        double credit=0;
         boolean complete=false,scheduled=false;
         Runnable done;
         FluidWriter(TextView v){view=v;}
         void offer(String text){
             if(complete || writing!=this || isDestroyed())return;
-            if(!text.startsWith(target.substring(0,Math.min(shown,target.length())))) { shown=0; InkReveal.finish(view); view.setText(""); }
             target=text;
+            formatted=renderer.preview(text);
+            shown=Math.min(shown,formatted.length());
             schedule();
         }
         void finish(String text,Runnable callback){offer(text);complete=true;done=callback;schedule();}
-        void schedule(){if(!scheduled){scheduled=true;writingHandler.post(this);}}
-        void cancel(){writingHandler.removeCallbacks(this);InkReveal.finish(view);scheduled=false;}
+        void schedule(){if(!scheduled){scheduled=true;last=SystemClock.uptimeMillis();view.postOnAnimation(this);}}
+        void cancel(){view.removeCallbacks(this);InkReveal.finish(view);scheduled=false;}
         public void run(){
             scheduled=false;
             if(writing!=this || isDestroyed())return;
+            long now=SystemClock.uptimeMillis();
             int mode=appearance.writingSpeed();
-            int step=mode==1?12:mode==2?6:3;
-            if(!foreground || !view.isShown() || mode==0 || !appearance.motion() || !android.animation.ValueAnimator.areAnimatorsEnabled()) step=target.length();
-            // Bound the tail of long responses to about twelve seconds.
-            if(complete)step=Math.max(step,(target.length()-shown+119)/120);
-            int end=Math.min(target.length(),shown+step);
-            if(end>0 && end<target.length() && Character.isHighSurrogate(target.charAt(end-1)))end++;
-            if(end>shown){InkReveal.update(view,target.substring(0,end),appearance,shown==0);shown=end;followResponse();}
-            if(complete && shown>=target.length()){
+            double rate=mode==1?90:mode==2?45:22;
+            if(complete)rate=Math.max(rate,(formatted.length()-shown)/12.0);
+            credit+=Math.min(50,Math.max(1,now-last))*rate/1000.0;last=now;
+            int step=(int)credit;credit-=step;
+            if(!foreground || !view.isShown() || mode==0 || !appearance.motion() || !android.animation.ValueAnimator.areAnimatorsEnabled())step=formatted.length();
+            int end=shown;
+            while(step-->0 && end<formatted.length())end+=Character.charCount(Character.codePointAt(formatted,end));
+            if(end>shown){InkReveal.update(view,formatted.subSequence(0,end),appearance,shown==0);shown=end;followResponse();}
+            if(complete && shown>=formatted.length()){
                 InkReveal.finish(view);renderer.render(view,target);view.setTextIsSelectable(true);
                 writing=null;if(done!=null)done.run();return;
             }
-            if(shown<target.length()){scheduled=true;writingHandler.postDelayed(this,100);}
+            if(shown<formatted.length()){scheduled=true;view.postOnAnimation(this);}
         }
     }
     private final int[] safeLocation=new int[2];
@@ -810,7 +816,7 @@ public class MainActivity extends Activity {
 
         if(awakeningOrb!=null) {
             awakeningOrb.running(
-                foreground && startupActive && !busy);
+                foreground && startupActive);
         }
     }
 

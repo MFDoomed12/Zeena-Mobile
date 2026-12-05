@@ -208,13 +208,14 @@ public final class AuroraView extends View {
         int fps=Velocity.fps(
             getContext(),appearance);
 
+        if(startup) fps=Velocity.startupFps(getContext(),appearance);
         boolean motion=appearance.motion()
             && appearance.auroraMotion()
             && running && (!busy || startup) && fps>0;
 
         if(focus) fps=Math.min(fps,15);
 
-        if(startup) fps=Math.min(fps,busy?8:15);
+        
 
         frozenTime=flow.update(
             motion,appearance.auroraSpeed()/50f);

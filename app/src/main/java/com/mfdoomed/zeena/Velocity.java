@@ -52,6 +52,12 @@ public final class Velocity {
         }
     }
 
+    public static int startupFps(Context context, Appearance appearance) {
+        sample(context);
+        if(!appearance.motion() || thermal>=3) return 0;
+        return saver || thermal>=2 ? 15 : 30;
+    }
+
     public static int particles(
         Context context,Appearance appearance,
         int requested

@@ -132,7 +132,7 @@ public final class LivingGlass extends View {
         prepareShaders();
 
         int fps=Velocity.fps(getContext(),appearance);
-        if(startupMode) fps=Math.min(fps,15);
+        if(startupMode) fps=Velocity.startupFps(getContext(),appearance);
 
         boolean animate=appearance.motion()
             && running && !thinking && fps>0;

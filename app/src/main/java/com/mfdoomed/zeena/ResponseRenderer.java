@@ -31,6 +31,7 @@ public final class ResponseRenderer {
             .replace("\\geq", "≥")
             .replace("\\neq", "≠")
             .replace("\\pi", "π")
+            .replace("^2", "²").replace("^3", "³")
             .replace("\\%", "%")
             .replace("\\left", "")
             .replace("\\right", "");
@@ -99,6 +100,23 @@ public final class ResponseRenderer {
 
         m.appendTail(out);
         return out.toString();
+    }
+
+    // Preview uses the same Markdown parser as the final response.
+    public CharSequence preview(String value) {
+        String text=prepare(value);
+        if(!text.contains("`")) {
+            int dollar=text.lastIndexOf('$');
+            if(dollar>=0 && text.substring(dollar).contains("\\")) text=text.substring(0,dollar);
+        }
+        // Close an unfinished emphasis span for display only, outside code.
+        if (!text.contains("`")) {
+            int count=0;
+            for(int i=0;(i=text.indexOf("**",i))>=0;i+=2) count++;
+            if((count&1)!=0) text=text.endsWith("**")?text.substring(0,text.length()-2):text+"**";
+            if(text.endsWith("*") && !text.endsWith("**")) text=text.substring(0,text.length()-1);
+        }
+        return markdown.toMarkdown(text);
     }
 
     public void render(TextView view, String value) {
