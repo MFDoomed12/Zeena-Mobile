@@ -809,6 +809,12 @@ public class MainActivity extends Activity {
         awakeningOrb=new LivingGlass(this,appearance);
         awakeningOrb.startupMode();
         awakeningOrb.thinking(false);
+        if(aurora!=null) {
+            aurora.startupOrb(awakeningOrb);
+            awakeningOrb.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,orr,ob)->{
+                if(startupActive && aurora!=null) aurora.invalidate();
+            });
+        }
 
         centre.addView(awakeningOrb,
             new LinearLayout.LayoutParams(

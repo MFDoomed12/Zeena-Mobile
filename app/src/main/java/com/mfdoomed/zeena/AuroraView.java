@@ -39,6 +39,39 @@ public final class AuroraView extends View {
     private int cachedIntensity=-1;
 
     private boolean startup=false;
+    private View startupOrb;
+    private final int[] orbLocation=new int[2];
+    private final int[] auroraLocation=new int[2];
+    private float orbitX,orbitY,orbitSize;
+
+    public void startupOrb(View orb) {
+        startupOrb=orb;
+        invalidate();
+    }
+
+    private boolean resolveStartupOrbit(float w,float h) {
+        if(startupOrb==null || !startupOrb.isLaidOut() ||
+            startupOrb.getWidth()<=0 || startupOrb.getHeight()<=0) return false;
+        startupOrb.getLocationInWindow(orbLocation);
+        getLocationInWindow(auroraLocation);
+        orbitX=orbLocation[0]-auroraLocation[0]+startupOrb.getWidth()*.5f;
+        orbitY=orbLocation[1]-auroraLocation[1]+startupOrb.getHeight()*.5f;
+        orbitSize=Math.min(Math.min(startupOrb.getWidth(),startupOrb.getHeight()),Math.min(w,h)*.47f);
+        return orbitSize>0;
+    }
+
+    private double orbitAngle(int i,double t) {
+        return phase[i]+t*(.35+.35*speed[i])*(i%3==0?-1:1);
+    }
+    private float orbitRadius(int i,double t) {
+        return orbitSize*(.43f+.19f*px[i]+.035f*(float)Math.sin(t*.8+phase[i]));
+    }
+    private float orbitParticleX(int i,double t) {
+        return orbitX+(float)Math.cos(orbitAngle(i,t))*orbitRadius(i,t);
+    }
+    private float orbitParticleY(int i,double t) {
+        return orbitY+(float)Math.sin(orbitAngle(i,t))*orbitRadius(i,t)*(.78f+.22f*py[i]);
+    }
     private boolean running=true;
     private boolean busy=false;
     private boolean focus=false;
@@ -77,6 +110,7 @@ public final class AuroraView extends View {
         this.busy=busy;
         this.focus=focus;
         this.startup=startup;
+        if(!startup) startupOrb=null;
         invalidate();
     }
 
@@ -263,24 +297,27 @@ public final class AuroraView extends View {
         int collection=appearance.collection();
         if(startup && !appearance.natureStartup()) collection=0;
         int variant=appearance.natureVariant();
+        // The entire portrait renderer (including Radiant Eyes) is chat-only.
+        if(startup && !resolveStartupOrbit(w,h)) count=0;
         if(collection==3) {
-            outline.draw(canvas,getContext(),appearance,w,h,t,focus||busy);
+            if(!startup) outline.draw(canvas,getContext(),appearance,w,h,t,focus||busy);
             int n=Math.min(count,startup?24:16);
             for(int i=0;i<n;i++){
                 double angle=phase[i]+t*.4*speed[i];
-                float x=startup?w*.5f+(float)Math.cos(angle)*w*(.18f+px[i]*.27f):px[i]*w+(float)Math.sin(angle)*18*density;
+                float x=startup?orbitParticleX(i,t):px[i]*w+(float)Math.sin(angle)*18*density;
                 double pos=py[i]-t*.012*speed[i];
-                float y=startup?h*.36f+(float)Math.sin(angle)*w*(.16f+px[i]*.2f):(float)(pos-Math.floor(pos))*h;
-                nichirin.draw(canvas,appearance.demon(),x,y,(startup?14:8)*density*(.6f+radius[i]),t,phase[i],appearance.natureOpacity());
+                float y=startup?orbitParticleY(i,t):(float)(pos-Math.floor(pos))*h;
+                float particleSize=(startup?(appearance.demon()==2?3.5f:7f):8f)*density*(.6f+radius[i]);
+                nichirin.draw(canvas,appearance.demon(),x,y,particleSize,t,phase[i],appearance.natureOpacity());
             }
         } else if(collection==1) {
             int n=Math.min(count, startup?16:24);
             for(int i=0;i<n;i++) {
                 double direction=(variant==0 || variant==2)?-1:1;
                 double p=py[i]+direction*t*.018*speed[i];
-                float y=(float)(p-Math.floor(p))*(h+80*density)-40*density;
-                float x=px[i]*w+(float)Math.sin(t*.65+phase[i])*22*density;
-                float r=(7+radius[i]*10)*density;
+                float y=startup?orbitParticleY(i,t):(float)(p-Math.floor(p))*(h+80*density)-40*density;
+                float x=startup?orbitParticleX(i,t):px[i]*w+(float)Math.sin(t*.65+phase[i])*22*density;
+                float r=(startup?4+radius[i]*6:7+radius[i]*10)*density;
                 eden.draw(canvas,variant,x,y,r,t,phase[i],appearance.natureOpacity());
             }
         } else if(collection==0) for(int i=0;i<count;i++) {
@@ -296,8 +333,9 @@ public final class AuroraView extends View {
             )*(h+80*density)-40*density;
 
             if(startup) {
-
-                float r=(3+radius[i]*radius[i]*20)
+                x=orbitParticleX(i,t);
+                y=orbitParticleY(i,t);
+                float r=(2+radius[i]*radius[i]*10)
                     *density;
 
                 canvas.save();
