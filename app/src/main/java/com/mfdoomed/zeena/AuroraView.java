@@ -30,6 +30,7 @@ public final class AuroraView extends View {
     private double frozenTime=0;
 
     private final Eden eden=new Eden();
+    private final Nichirin nichirin=new Nichirin();
     private Shader light;
     private Shader bubble;
 
@@ -261,7 +262,16 @@ public final class AuroraView extends View {
         int collection=appearance.collection();
         if(startup && !appearance.natureStartup()) collection=0;
         int variant=appearance.natureVariant();
-        if(collection==1) {
+        if(collection==3) {
+            int n=Math.min(count,startup?24:16);
+            for(int i=0;i<n;i++){
+                double angle=phase[i]+t*.4*speed[i];
+                float x=startup?w*.5f+(float)Math.cos(angle)*w*(.18f+px[i]*.27f):px[i]*w+(float)Math.sin(angle)*18*density;
+                double pos=py[i]-t*.012*speed[i];
+                float y=startup?h*.36f+(float)Math.sin(angle)*w*(.16f+px[i]*.2f):(float)(pos-Math.floor(pos))*h;
+                nichirin.draw(canvas,appearance.demon(),x,y,(startup?14:8)*density*(.6f+radius[i]),t,phase[i],appearance.natureOpacity());
+            }
+        } else if(collection==1) {
             int n=Math.min(count, startup?16:24);
             for(int i=0;i<n;i++) {
                 double direction=(variant==0 || variant==2)?-1:1;

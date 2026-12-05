@@ -92,7 +92,21 @@ public final class CrystalSettings
             appearance.glass(dp(24),dp(1),false)
         );
 
-        addView(label("Settings",25));
+        if(page==0) {
+            addView(label("Settings",25));
+            String[] names={"Appearance","Intelligence","Performance","Animations","About Zeena"};
+            String[] descriptions={"Colours, themes and glass","Local models and imports","Project Velocity","Atmosphere and motion","Version and development history"};
+            for(int i=0;i<names.length;i++){final int target=i+1; tile(names[i]+"\n"+descriptions[i],()->open(target));}
+        } else {
+            tile("‹ Back to settings",()->open(0));
+            switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;}
+        }
+        GlassMotion.bindTree(this,appearance);
+    }
+    private int page=0;
+    private void open(int value){page=value;rebuild(); if(getParent() instanceof ScrollView)((ScrollView)getParent()).scrollTo(0,0);}
+    private void tile(String name,Runnable action){Button b=new Button(getContext());b.setText(name);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setPadding(dp(16),dp(14),dp(16),dp(14));b.setBackground(appearance.glass(dp(24),dp(1),false));LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(10);addView(b,lp);b.setOnClickListener(v->action.run());}
+    private void appearancePage(){
         addView(label("Appearance",20));
         addView(label(
             "Choose your atmosphere",13
@@ -247,6 +261,63 @@ public final class CrystalSettings
         addView(label(
             "Adjust glass surface opacity",12));
 
+        addView(label("Project Eden",18));
+        String[] collections={"Classic", "Nature", "None", "Demon Slayer"};
+        for(int i=0;i<collections.length;i++) {
+            final int choice=i;
+            Button b=new Button(getContext()); b.setAllCaps(false); b.setTextColor(Color.WHITE);
+            b.setText((appearance.collection()==i?"Selected: ":"")+collections[i]);
+            b.setBackground(appearance.glass(dp(18),dp(1),appearance.collection()==i));
+            b.setOnClickListener(v->{appearance.collection(choice);refresh.run();rebuild();}); addView(b);
+        }
+        if(appearance.collection()==1) {
+            Button variant=new Button(getContext()); variant.setAllCaps(false); variant.setTextColor(Color.WHITE);
+            String[] names=Eden.NAMES;
+            variant.setText("Nature: "+(appearance.variant()<0?"Automatic":names[appearance.variant()]));
+            variant.setBackground(appearance.glass(dp(18),dp(1),false));
+            variant.setOnClickListener(v->{
+                String[] options=new String[names.length+1]; options[0]="Automatic (match accent)";
+                System.arraycopy(names,0,options,1,names.length);
+                new android.app.AlertDialog.Builder(getContext()).setTitle("Nature variant")
+                    .setSingleChoiceItems(options,appearance.variant()+1,(dialog,index)->{
+                        appearance.variant(index-1);dialog.dismiss();refresh.run();rebuild();
+                    }).setNegativeButton("Cancel",null).show();
+            }); addView(variant);
+            slider("Nature opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
+            Switch awakening=new Switch(getContext()); awakening.setText("Nature on startup"); awakening.setTextColor(Color.WHITE);
+            awakening.setChecked(appearance.natureStartup());
+            awakening.setOnCheckedChangeListener((b,v)->{appearance.natureStartup(v);refresh.run();}); addView(awakening);
+        }
+        if(appearance.collection()==3){
+            tile(Nichirin.NAMES[appearance.demon()],()->new android.app.AlertDialog.Builder(getContext()).setTitle("Demon Slayer character").setSingleChoiceItems(Nichirin.NAMES,appearance.demon(),(d,i)->{appearance.demon(i);appearance.select(Nichirin.ACCENTS[i]);d.dismiss();refresh.run();rebuild();}).setNegativeButton("Cancel",null).show());
+            slider("Effect opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
+            Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
+        }
+    }
+    private void intelligencePage(){
+        addView(label("Intelligence",18));
+        addView(label(
+            EngineRouter.name(getContext()) + " · Local AI",13
+        ));
+        addView(label(
+            "Standalone processing · Offline",13
+        ));
+
+        Button model = new Button(getContext());
+        model.setText("Select AI model");
+        model.setAllCaps(false);
+        model.setTextColor(Color.WHITE);
+        model.setBackground(
+            appearance.glass(dp(18),dp(1),true)
+        );
+        model.setOnClickListener(v -> {
+            if (getContext() instanceof MainActivity) {
+                ((MainActivity)getContext()).chooseEngine();
+            }
+        });
+        addView(model);
+    }
+    private void performancePage(){
         addView(label("Project Velocity",18));
 
         String[] profiles={
@@ -307,6 +378,8 @@ public final class CrystalSettings
 
         addView(check);
 
+    }
+    private void motionPage(){
         addView(label("Motion",18));
 
         Switch motion = new Switch(getContext());
@@ -333,33 +406,6 @@ public final class CrystalSettings
         addView(motion);
 
 
-        addView(label("Project Eden",18));
-        String[] collections={"Classic", "Nature", "None"};
-        for(int i=0;i<collections.length;i++) {
-            final int choice=i;
-            Button b=new Button(getContext()); b.setAllCaps(false); b.setTextColor(Color.WHITE);
-            b.setText((appearance.collection()==i?"Selected: ":"")+collections[i]);
-            b.setBackground(appearance.glass(dp(18),dp(1),appearance.collection()==i));
-            b.setOnClickListener(v->{appearance.collection(choice);refresh.run();rebuild();}); addView(b);
-        }
-        if(appearance.collection()==1) {
-            Button variant=new Button(getContext()); variant.setAllCaps(false); variant.setTextColor(Color.WHITE);
-            String[] names=Eden.NAMES;
-            variant.setText("Nature: "+(appearance.variant()<0?"Automatic":names[appearance.variant()]));
-            variant.setBackground(appearance.glass(dp(18),dp(1),false));
-            variant.setOnClickListener(v->{
-                String[] options=new String[names.length+1]; options[0]="Automatic (match accent)";
-                System.arraycopy(names,0,options,1,names.length);
-                new android.app.AlertDialog.Builder(getContext()).setTitle("Nature variant")
-                    .setSingleChoiceItems(options,appearance.variant()+1,(dialog,index)->{
-                        appearance.variant(index-1);dialog.dismiss();refresh.run();rebuild();
-                    }).setNegativeButton("Cancel",null).show();
-            }); addView(variant);
-            slider("Nature opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
-            Switch awakening=new Switch(getContext()); awakening.setText("Nature on startup"); awakening.setTextColor(Color.WHITE);
-            awakening.setChecked(appearance.natureStartup());
-            awakening.setOnCheckedChangeListener((b,v)->{appearance.natureStartup(v);refresh.run();}); addView(awakening);
-        }
         addView(label("Project Aurora",18));
 
         Switch aurora=new Switch(getContext());
@@ -390,28 +436,13 @@ public final class CrystalSettings
             "Adaptive rendering during AI generation",
             12));
 
-        addView(label("Intelligence",18));
-        addView(label(
-            EngineRouter.name(getContext()) + " · Local AI",13
-        ));
-        addView(label(
-            "Standalone processing · Offline",13
-        ));
-
-        Button model = new Button(getContext());
-        model.setText("Select AI model");
-        model.setAllCaps(false);
-        model.setTextColor(Color.WHITE);
-        model.setBackground(
-            appearance.glass(dp(18),dp(1),true)
-        );
-        model.setOnClickListener(v -> {
-            if (getContext() instanceof MainActivity) {
-                ((MainActivity)getContext()).chooseEngine();
-            }
-        });
-        addView(model);
-        addView(label("Zeena Mobile V0.9",12));
-        GlassMotion.bindTree(this,appearance);
+    }
+    private void aboutPage(){
+        addView(label("About Zeena",25));
+        String version="0.9.1";try{version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName;}catch(Exception ignored){}
+        addView(label("Zeena Mobile V"+version+" · MFdoomed",18));addView(label("Local intelligence · Android",14));
+        String[] names={"V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }

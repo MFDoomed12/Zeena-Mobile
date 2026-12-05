@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.9 | MFdoomed",10
+            "ZEENA MOBILE V0.9.1 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.9\n\n"
+            + "V0.9.1\n\n"
             + writer.toString();
 
         try {
@@ -821,7 +821,7 @@ public class MainActivity extends Activity {
         centre.addView(name);
 
         TextView subtitle=text(
-            "PERSONAL INTELLIGENCE",11);
+            appearance.edition(),11);
 
         subtitle.setLetterSpacing(.17f);
         subtitle.setTextColor(appearance.muted());
@@ -885,7 +885,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.9",10);
+            "MFDOOMED  ·  V0.9.1",10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1360,7 +1360,7 @@ public class MainActivity extends Activity {
             preferences,preferenceParams);
 
         TextView version = text(
-            "ZEENA MOBILE V0.9",11);
+            "ZEENA MOBILE V0.9.1",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);

@@ -138,7 +138,7 @@ public final class Appearance {
             Math.max(0,Math.min(100,value))).apply();
     }
 
-    public int collection() { return Math.max(0,Math.min(2,prefs.getInt("eden_collection",0))); }
+    public int collection() { return Math.max(0,Math.min(3,prefs.getInt("eden_collection",0))); }
     public void collection(int v) { prefs.edit().putInt("eden_collection",v).apply(); }
     public int variant() { return Math.max(-1,Math.min(7,prefs.getInt("eden_variant",-1))); }
     public void variant(int v) { prefs.edit().putInt("eden_variant",v).apply(); }
@@ -146,6 +146,9 @@ public final class Appearance {
     public void natureOpacity(int v) { prefs.edit().putInt("eden_opacity",v).apply(); }
     public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
     public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
+    public int demon() { return Math.max(0,Math.min(7,prefs.getInt("nichirin",0))); }
+    public void demon(int v) { prefs.edit().putInt("nichirin",v).apply(); }
+    public String edition() { return collection()==3?"DEMON SLAYER EDITION":collection()==1?"NATURE EDITION":"PERSONAL INTELLIGENCE"; }
     public int natureVariant() { return variant()<0?selected():variant(); }
     public int surface() {
         return selected()==6 ? Color.BLACK : Color.rgb(10,11,13);
