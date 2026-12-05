@@ -119,7 +119,10 @@ public final class LivingGlass extends View {
 
         prepareShaders();
 
-        boolean animate=appearance.motion() && running;
+        int fps=Velocity.fps(getContext(),appearance);
+
+        boolean animate=appearance.motion()
+            && running && !thinking && fps>0;
 
         double t=animate
             ? (SystemClock.elapsedRealtime()-started)/1000.0
@@ -150,9 +153,11 @@ public final class LivingGlass extends View {
 
         shape.reset();
 
-        for(int i=0;i<=120;i++) {
+        int points=fps>=60?96:fps>=30?64:40;
 
-            double a=i*Math.PI*2/120;
+        for(int i=0;i<=points;i++) {
+
+            double a=i*Math.PI*2/points;
 
             double d=1
                 +wave*Math.sin(a*3+t*1.1)
@@ -211,7 +216,7 @@ public final class LivingGlass extends View {
         canvas.restore();
 
         if(animate && isShown()) {
-            postInvalidateDelayed(thinking?33:16);
+            postInvalidateDelayed(Math.max(16,1000/Math.max(1,fps)));
         }
     }
 }

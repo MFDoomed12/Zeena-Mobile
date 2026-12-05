@@ -57,6 +57,16 @@ public final class Appearance {
             .apply();
     }
 
+    public int performance() {
+        return Math.max(0,Math.min(2,
+            prefs.getInt("performance",1)));
+    }
+
+    public void performance(int value) {
+        prefs.edit().putInt("performance",
+            Math.max(0,Math.min(2,value))).apply();
+    }
+
     public boolean motion() {
         return prefs.getBoolean("motion", true);
     }

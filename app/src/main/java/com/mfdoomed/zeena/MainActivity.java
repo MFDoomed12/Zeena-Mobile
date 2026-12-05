@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8 ALPHA 5 | MFdoomed",10
+            "ZEENA MOBILE V0.8.1 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -381,7 +381,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.8 Alpha 5.1\n\n"
+            + "V0.8.1\n\n"
             + writer.toString();
 
         try {
@@ -829,6 +829,7 @@ public class MainActivity extends Activity {
         if(orb!=null) {
             orb.running(
                 foreground &&
+                !busy &&
                 !focusMode &&
                 !settingsOpen &&
                 !navigationOpen &&
@@ -837,7 +838,7 @@ public class MainActivity extends Activity {
 
         if(awakeningOrb!=null) {
             awakeningOrb.running(
-                foreground && startupActive);
+                foreground && startupActive && !busy);
         }
     }
 
@@ -935,7 +936,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.8 ALPHA 5",10);
+            "MFDOOMED  ·  V0.8.1",10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1398,7 +1399,7 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-1,dp(50)));
 
         TextView version = text(
-            "ZEENA MOBILE V0.8 ALPHA 5",11);
+            "ZEENA MOBILE V0.8.1",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);

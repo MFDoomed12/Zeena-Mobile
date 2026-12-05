@@ -251,6 +251,66 @@ public final class CrystalSettings
         addView(label(
             "Adjust glass surface opacity",12));
 
+        addView(label("Project Velocity",18));
+
+        String[] profiles={
+            "Efficiency",
+            "Adaptive",
+            "Ultra Visuals"
+        };
+
+        for(int i=0;i<profiles.length;i++) {
+
+            final int profile=i;
+
+            Button choice=new Button(getContext());
+
+            choice.setText(
+                (appearance.performance()==i
+                    ?"Selected: ":"")
+                +profiles[i]);
+
+            choice.setAllCaps(false);
+            choice.setTextColor(Color.WHITE);
+
+            choice.setBackground(
+                appearance.glass(dp(18),dp(1),
+                    appearance.performance()==i));
+
+            choice.setOnClickListener(v -> {
+                appearance.performance(profile);
+                refresh.run();
+                rebuild();
+            });
+
+            addView(choice);
+        }
+
+        addView(label(
+            "Decorative animations pause during AI generation.",
+            12));
+
+        TextView diagnostic=label(
+            Velocity.diagnostics(
+                getContext(),appearance),13);
+
+        addView(diagnostic);
+
+        Button check=new Button(getContext());
+        check.setText("Refresh performance diagnostics");
+        check.setAllCaps(false);
+        check.setTextColor(Color.WHITE);
+
+        check.setBackground(
+            appearance.glass(dp(18),dp(1),false));
+
+        check.setOnClickListener(v ->
+            diagnostic.setText(
+                Velocity.diagnostics(
+                    getContext(),appearance)));
+
+        addView(check);
+
         addView(label("Motion",18));
 
         Switch motion = new Switch(getContext());
@@ -328,6 +388,6 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8 Alpha 5",12));
+        addView(label("Zeena Mobile V0.8.1",12));
     }
 }

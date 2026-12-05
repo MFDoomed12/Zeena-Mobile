@@ -21,6 +21,12 @@ public final class AuroraView extends View {
     private final float[] radius=new float[80];
     private final float[] phase=new float[80];
 
+    private Bitmap atmosphereCache;
+    private int cacheAccent;
+    private int cacheIntensity=-1;
+    private int cacheWidth,cacheHeight;
+    private double frozenTime=0;
+
     private Shader light;
     private Shader bubble;
 
@@ -114,29 +120,13 @@ public final class AuroraView extends View {
         );
     }
 
-    @Override
-    protected void onDraw(Canvas canvas) {
-
-        float w=getWidth();
-        float h=getHeight();
-
-        if(w<=0 || h<=0) return;
-
-        shaders();
-
-        boolean motion=appearance.motion()
-            && appearance.auroraMotion()
-            && running;
-
-        double t=motion
-            ? (SystemClock.elapsedRealtime()-started)
-                /1000.0*appearance.auroraSpeed()/50.0
-            : 0.0;
+    private void drawLighting(
+        Canvas canvas,float w,float h,double t
+    ) {
 
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(appearance.surface());
-
         canvas.drawRect(0,0,w,h,paint);
 
         for(int i=0;i<3;i++) {
@@ -162,11 +152,88 @@ public final class AuroraView extends View {
         }
 
         paint.setShader(null);
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+
+        float w=getWidth();
+        float h=getHeight();
+
+        if(w<=0 || h<=0) return;
+
+        shaders();
+
+        int fps=Velocity.fps(
+            getContext(),appearance);
+
+        boolean motion=appearance.motion()
+            && appearance.auroraMotion()
+            && running && !busy && fps>0;
+
+        if(focus) fps=Math.min(fps,15);
+
+        if(startup) fps=Math.min(fps,30);
+
+        if(motion) {
+            frozenTime=
+                (SystemClock.elapsedRealtime()-started)
+                /1000.0*appearance.auroraSpeed()/50.0;
+        }
+
+        double t=frozenTime;
+
+        // Cache lighting at reduced resolution.
+        // Rebuild only for a new size or colour.
+        int cw=Math.max(1,(int)w/4);
+        int ch=Math.max(1,(int)h/4);
+
+        int accent=appearance.accent();
+        int intensity=appearance.auroraIntensity();
+
+        boolean rebuild=atmosphereCache==null
+            || cacheWidth!=cw
+            || cacheHeight!=ch
+            || cacheAccent!=accent
+            || cacheIntensity!=intensity;
+
+        if(rebuild) {
+
+            atmosphereCache=Bitmap.createBitmap(
+                cw,ch,Bitmap.Config.ARGB_8888);
+
+            Canvas cached=new Canvas(atmosphereCache);
+
+            drawLighting(cached,cw,ch,0);
+
+            cacheWidth=cw;
+            cacheHeight=ch;
+            cacheAccent=accent;
+            cacheIntensity=intensity;
+        }
+
+        paint.setShader(null);
+        paint.setColor(Color.WHITE);
+        paint.setFilterBitmap(true);
+
+        canvas.drawBitmap(
+            atmosphereCache,null,
+            new RectF(0,0,w,h),paint);
+
+        // Only Ultra Visuals renders moving gradients.
+        // Never do this during inference or thermal limits.
+        if(motion && fps>=60) {
+            drawLighting(canvas,w,h,t);
+        }
 
         float density=getResources()
             .getDisplayMetrics().density;
 
-        int count=startup?32:appearance.particles();
+        int count=Velocity.particles(
+            getContext(),appearance,
+            startup?32:appearance.particles());
+
+        if(busy) count=0;
 
         int color=Appearance.mix(
             appearance.accent(),Color.WHITE,.55f);
@@ -240,7 +307,7 @@ public final class AuroraView extends View {
 
         if(motion && isShown()) {
 
-            long delay=focus?67:busy?33:16;
+            long delay=Math.max(16,1000/Math.max(1,fps));
 
             postInvalidateDelayed(delay);
         }
