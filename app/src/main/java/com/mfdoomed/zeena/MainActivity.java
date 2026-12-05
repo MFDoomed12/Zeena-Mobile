@@ -288,10 +288,12 @@ public class MainActivity extends Activity {
         composer.addView(input,
             new LinearLayout.LayoutParams(0,-2,1));
 
-        listen=new Listen(this,appearance,input,()->busy || startupActive || settingsOpen || navigationOpen);
+        listen=new Listen(this,appearance,input,composer,()->busy || startupActive || settingsOpen || navigationOpen || !foreground);
         mic=iconButton("mic","Speak to Zeena");
         mic.setOnClickListener(v->listen.open());
-        composer.addView(mic,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(44),dp(44));
+        mp.rightMargin=dp(8);
+        composer.addView(mic,mp);
         send = iconButton("send","Send message");
         send.setTextSize(24);
         send.setContentDescription("Send message");
@@ -1066,6 +1068,7 @@ public class MainActivity extends Activity {
 
 
     private void toggleSettings() {
+        if(listen!=null && listen.recording()){listen.cancel();return;}
         settingsOpen = !settingsOpen;
         updateFocus();
         updateGraphics();
@@ -1130,7 +1133,7 @@ public class MainActivity extends Activity {
         menuButton.invalidate();
         settingsButton.invalidate();
         send.invalidate();
-        mic.setBackground(appearance.glass(dp(20),dp(1),false));
+        mic.setBackground(appearance.glass(dp(22),dp(1),true));
         mic.invalidate();
 
         root.setBackgroundColor(Color.TRANSPARENT);
@@ -1184,6 +1187,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if(listen!=null && listen.recording()){listen.cancel();return;}
 
         if(startupActive) {
             if(!busy) dismissAwakening();
@@ -1292,6 +1296,7 @@ public class MainActivity extends Activity {
     }
 
     private void openNavigation() {
+        if(listen!=null && listen.recording()){listen.cancel();return;}
 
         if(navigationOpen) return;
 
