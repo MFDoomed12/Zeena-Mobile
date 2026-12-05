@@ -98,6 +98,12 @@ public final class CrystalIcon extends Button {
                 canvas.drawLine(18,6,6,18,paint);
                 break;
 
+            case "mic":
+                canvas.drawRoundRect(9,3,15,15,3,3,paint);
+                canvas.drawArc(6,6,18,19,0,180,false,paint);
+                canvas.drawLine(12,19,12,22,paint);
+                canvas.drawLine(9,22,15,22,paint);
+                break;
             case "send":
                 canvas.drawLine(12,20,12,4,paint);
                 canvas.drawLine(5,11,12,4,paint);

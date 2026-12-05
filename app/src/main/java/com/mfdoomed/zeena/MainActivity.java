@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private EditText input;
     private Button send, reconnect, clear;
+    private CrystalIcon mic;
+    private Listen listen;
 
     private final ExecutorService worker =
         Executors.newSingleThreadExecutor();
@@ -286,6 +288,10 @@ public class MainActivity extends Activity {
         composer.addView(input,
             new LinearLayout.LayoutParams(0,-2,1));
 
+        listen=new Listen(this,appearance,input,()->busy || startupActive || settingsOpen || navigationOpen);
+        mic=iconButton("mic","Speak to Zeena");
+        mic.setOnClickListener(v->listen.open());
+        composer.addView(mic,new LinearLayout.LayoutParams(dp(44),dp(44)));
         send = iconButton("send","Send message");
         send.setTextSize(24);
         send.setContentDescription("Send message");
@@ -1124,6 +1130,8 @@ public class MainActivity extends Activity {
         menuButton.invalidate();
         settingsButton.invalidate();
         send.invalidate();
+        mic.setBackground(appearance.glass(dp(20),dp(1),false));
+        mic.invalidate();
 
         root.setBackgroundColor(Color.TRANSPARENT);
 
@@ -1195,6 +1203,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         foreground=false;
+        if(listen!=null)listen.cancel();
         updateGraphics();
         if(orb!=null) orb.running(false);
         if(breathing != null) breathing.cancel();
@@ -1683,6 +1692,11 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    public void pickSpeechModel(){if(listen!=null)listen.pick();}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(requestCode,permissions,results);
+        if(requestCode==605 && listen!=null && results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)listen.open();
+    }
     private String importTarget="gemma";
     private void selectModel() {
         if (busy) return;
@@ -1721,6 +1735,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(
             requestCode, resultCode, data
         );
+        if(requestCode==604){if(resultCode==RESULT_OK && data!=null && data.getData()!=null && listen!=null)listen.importModel(data.getData());return;}
 
         if(requestCode==602||requestCode==603){
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
@@ -1921,7 +1936,7 @@ public class MainActivity extends Activity {
 
     private void submit() {
         String value=input.getText().toString().trim();
-        if(value.isEmpty()||busy)return;
+        if(value.isEmpty()||busy||(listen!=null && listen.active()))return;
 
         if (!engineReady
             && Intelligence.answer(this, value) == null) {
@@ -2075,6 +2090,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         GlassMotion.inference(false);
+        if(listen!=null)listen.cancel();
         if(writing!=null){writing.cancel();writing=null;}
         worker.shutdown();
         super.onDestroy();

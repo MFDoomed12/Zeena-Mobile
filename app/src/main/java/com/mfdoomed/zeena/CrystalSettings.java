@@ -332,6 +332,7 @@ public final class CrystalSettings
             }
         });
         addView(model);
+        tile("Import offline speech model",()->((MainActivity)getContext()).pickSpeechModel());
     }
     private void performancePage(){
         addView(label("Project Velocity",18));
