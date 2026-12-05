@@ -3,6 +3,7 @@ import android.graphics.*;
 public final class Nichirin {
  public static final String[] NAMES={"Shinobu Kocho","Tanjiro Kamado","Sanemi Shinazugawa","Muichiro Tokito","Mitsuri Kanroji","Tengen Uzui","Gyomei Himejima","Obanai Iguro"};
  public static final int[] ACCENTS={0,1,3,2,4,1,6,7};
+ public static final String[] STYLES={"Insect","Sun","Wind","Mist","Love","Sound","Stone","Serpent"};
  private final int[] colors={0xffa855f7,0xffef4444,0xff22c55e,0xff38bdf8,0xffec4899,0xffdc2626,0xff777777,0xffeeeeee};
  private final Paint p=new Paint(3);private final Path path=new Path();private final Eden eden=new Eden();
  public void draw(Canvas c,int k,float x,float y,float r,double t,float phase,int opacity){

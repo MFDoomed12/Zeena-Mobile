@@ -147,7 +147,11 @@ public final class Appearance {
     public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
     public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
     public int demon() { return Math.max(0,Math.min(7,prefs.getInt("nichirin",0))); }
-    public void demon(int v) { prefs.edit().putInt("nichirin",v).apply(); }
+    public void demon(int v) {
+        int k=Math.max(0,Math.min(7,v));
+        prefs.edit().putInt("nichirin",k).putInt("eden_collection",3)
+            .putInt("accent",Nichirin.ACCENTS[k]).remove("custom_accent").apply();
+    }
     public String edition() { return collection()==3?"DEMON SLAYER EDITION":collection()==1?"NATURE EDITION":"PERSONAL INTELLIGENCE"; }
     public int natureVariant() { return variant()<0?selected():variant(); }
     public int surface() {

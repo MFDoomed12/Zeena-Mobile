@@ -109,7 +109,7 @@ public final class CrystalSettings
     private void appearancePage(){
         addView(label("Appearance",20));
         addView(label(
-            "Choose your atmosphere",13
+            "Accent colour (independent of character effects)",13
         ));
 
         for(int row=0;row<2;row++) {
@@ -261,14 +261,14 @@ public final class CrystalSettings
         addView(label(
             "Adjust glass surface opacity",12));
 
-        addView(label("Project Eden",18));
+        addView(label("Theme collection",18));
         String[] collections={"Classic", "Nature", "None", "Demon Slayer"};
         for(int i=0;i<collections.length;i++) {
             final int choice=i;
             Button b=new Button(getContext()); b.setAllCaps(false); b.setTextColor(Color.WHITE);
             b.setText((appearance.collection()==i?"Selected: ":"")+collections[i]);
             b.setBackground(appearance.glass(dp(18),dp(1),appearance.collection()==i));
-            b.setOnClickListener(v->{appearance.collection(choice);refresh.run();rebuild();}); addView(b);
+            b.setOnClickListener(v->{if(choice==3) appearance.demon(appearance.demon()); else appearance.collection(choice);refresh.run();rebuild();}); addView(b);
         }
         if(appearance.collection()==1) {
             Button variant=new Button(getContext()); variant.setAllCaps(false); variant.setTextColor(Color.WHITE);
@@ -289,7 +289,13 @@ public final class CrystalSettings
             awakening.setOnCheckedChangeListener((b,v)->{appearance.natureStartup(v);refresh.run();}); addView(awakening);
         }
         if(appearance.collection()==3){
-            tile(Nichirin.NAMES[appearance.demon()],()->new android.app.AlertDialog.Builder(getContext()).setTitle("Demon Slayer character").setSingleChoiceItems(Nichirin.NAMES,appearance.demon(),(d,i)->{appearance.demon(i);appearance.select(Nichirin.ACCENTS[i]);d.dismiss();refresh.run();rebuild();}).setNegativeButton("Cancel",null).show());
+            addView(label("Choose a character — changes both effects and accent",14));
+            for(int i=0;i<Nichirin.NAMES.length;i++) {
+                final int character=i;
+                tile((appearance.demon()==i?"Selected: ":"")+Nichirin.NAMES[i]+" — "+Nichirin.STYLES[i],()->{
+                    appearance.demon(character);refresh.run();rebuild();
+                });
+            }
             slider("Effect opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }
@@ -439,10 +445,10 @@ public final class CrystalSettings
     }
     private void aboutPage(){
         addView(label("About Zeena",25));
-        String version="0.9.1";try{version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName;}catch(Exception ignored){}
+        String version="0.9.2";try{version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName;}catch(Exception ignored){}
         addView(label("Zeena Mobile V"+version+" · MFdoomed",18));addView(label("Local intelligence · Android",14));
-        String[] names={"V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
-        String[] changes={"Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        String[] names={"V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
         for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }
