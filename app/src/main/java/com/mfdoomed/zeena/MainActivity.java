@@ -1755,10 +1755,28 @@ public class MainActivity extends Activity {
         }
     }
 
+    public void pickArtworkPack(){
+        if(busy||startupActive||(listen!=null&&listen.active())){Toast.makeText(this,"Finish the current operation first",Toast.LENGTH_SHORT).show();return;}
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("*/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(intent,606);}catch(Exception e){Toast.makeText(this,"File picker unavailable",Toast.LENGTH_SHORT).show();}
+    }
+    private void importArtworkPack(Uri uri){
+        if(busy||startupActive||(listen!=null&&listen.active()))return;
+        busy=true;send.setEnabled(false);reconnect.setEnabled(false);clear.setEnabled(false);updateGraphics();
+        Toast.makeText(this,"Validating artwork pack…",Toast.LENGTH_SHORT).show();
+        worker.execute(()->{
+            ArtworkPack.Result result=null;String error=null;
+            try{result=ArtworkPack.install(getApplicationContext(),uri);}catch(Exception e){error=e.getMessage();}
+            final ArtworkPack.Result installed=result;final String failure=error;
+            runOnUiThread(()->{if(isDestroyed())return;finishRequest();aurora.refreshAssets();settings.rebuild();
+                Toast.makeText(this,installed!=null?"Artwork installed: "+installed.installed+" character pairs; "+installed.skipped+" existing pairs preserved.":(failure==null?"Artwork import failed":failure),Toast.LENGTH_LONG).show();});
+        });
+    }
     private int outlineTarget=0;
     public void pickOutline(){pickPortrait(false);}
     public void pickEyes(){pickPortrait(true);}
     private void pickPortrait(boolean eyes){
+        if(busy||(listen!=null&&listen.active()))return;
         outlineTarget=appearance.demon();
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/png");intent.addCategory(Intent.CATEGORY_OPENABLE);
         try{startActivityForResult(intent,eyes?603:602);}catch(Exception e){android.widget.Toast.makeText(this,"File picker unavailable",0).show();}
@@ -1771,6 +1789,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(
             requestCode, resultCode, data
         );
+        if(requestCode==606){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)importArtworkPack(data.getData());return;}
         if(requestCode==604){if(!busy&&resultCode==RESULT_OK && data!=null && data.getData()!=null && listen!=null)listen.importModel(data.getData());return;}
 
         if(requestCode==602||requestCode==603){

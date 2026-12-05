@@ -294,6 +294,8 @@ public final class CrystalSettings
         if(appearance.collection()==3){
             slider("Effect opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
             addView(label("Character outline",18));
+            tile("Import all Hashira artwork (ZIP)",()->((MainActivity)getContext()).pickArtworkPack());
+            addView(label("Installs missing character pairs; existing artwork is preserved.",12));
             tile("Import transparent outline PNG · "+Nichirin.SHORT[appearance.demon()],()->((MainActivity)getContext()).pickOutline());
             tile("Remove current outline",()->{HashiraOutline.file(getContext(),appearance.demon()).delete();refresh.run();rebuild();});
             slider("Outline opacity",100,appearance.outlineOpacity(),appearance::outlineOpacity);

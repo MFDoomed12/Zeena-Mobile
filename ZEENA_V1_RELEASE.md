@@ -25,6 +25,10 @@ Zeena is an Android assistant with on-device intelligence and optional offline s
 
 These are separately downloaded model files, not included in the APK. The application also uses third-party libraries; the maintainer must review their license and notice obligations before distribution. Imported character artwork is not intended to be included in the public APK.
 
+## Optional artwork packs
+
+In Settings → Appearance → Demon Slayer, choose **Import all Hashira artwork (ZIP)**. A pack contains exactly sixteen root-level PNGs: `hashira_outline_0.png` through `hashira_outline_7.png` and `hashira_eyes_0.png` through `hashira_eyes_7.png`. Indices: Shinobu, Tengen, Tokito, Sanemi, Mitsuri, Rengoku, Gyomei, Iguro. Each pair must have matching dimensions, transparency, and a maximum side of 1600 pixels. The importer validates all files before installing missing pairs, preserving any existing artwork. Only share artwork you have permission to distribute.
+
 ## Privacy and integrity
 
 Internet permission is present for explicit model installation. Model requests do not include chat messages or microphone recordings. Normal inference is local. The app uses Android private storage; this is not a claim of end-to-end encryption or an independent security audit. Diagnostics and recovery are available in Settings. The APK is signed and the companion SHA-256 file can be used to verify downloaded bytes. Verify the signing identity against a trusted copy as well; a checksum hosted next to an APK is not a substitute for trusted signing identity.

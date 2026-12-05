@@ -39,7 +39,7 @@ android {
                 arguments '-DANDROID_STL=c++_shared'
             }
         }
-        versionCode 43
+        versionCode 44
         versionName '1.0'
     }
 
