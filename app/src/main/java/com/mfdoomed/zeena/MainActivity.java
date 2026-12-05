@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
 
     private static final int PICK_MODEL = 601;
     private boolean engineReady = false;
+    private ResponseRenderer renderer;
 
     private static final int BG =
         Color.rgb(16,11,29);
@@ -86,6 +87,7 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         appearance = new Appearance(this);
+        renderer = new ResponseRenderer(this);
 
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -209,7 +211,7 @@ public class MainActivity extends Activity {
         );
 
         TextView footer = text(
-            "ZEENA MOBILE V0.8 ALPHA 1 | MFdoomed",10
+            "ZEENA MOBILE V0.8 ALPHA 2 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(Color.rgb(170,150,190));
@@ -254,6 +256,8 @@ public class MainActivity extends Activity {
 
     private TextView bubble(String value, boolean user) {
         TextView t=text(value,16);
+        if (!user) renderer.render(t, value);
+        t.setTextIsSelectable(true);
         t.setPadding(dp(15),dp(12),dp(15),dp(12));
         t.setTag(user ? "user" : "assistant");
         t.setBackground(
@@ -674,7 +678,7 @@ public class MainActivity extends Activity {
             Intelligence.answer(this,value);
 
         if(nativeAnswer != null) {
-            reply.setText(nativeAnswer);
+            renderer.render(reply, nativeAnswer);
 
             try {
                 history.put(new JSONObject()
@@ -705,7 +709,15 @@ public class MainActivity extends Activity {
             try {
                 String answer =
                     EngineRouter.respond(
-                        history, value
+                        history, value, partial -> {
+                        runOnUiThread(() -> {
+                            if (isDestroyed()) return;
+                            renderer.render(reply, partial);
+                            scroll.post(() ->
+                                scroll.fullScroll(View.FOCUS_DOWN)
+                            );
+                        });
+                    }
                     );
 
                 if (answer == null
@@ -722,7 +734,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
-                    reply.setText(answer);
+                    renderer.render(reply, answer);
 
                     try {
                         history.put(new JSONObject()

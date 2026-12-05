@@ -39,8 +39,8 @@ android {
                 arguments '-DANDROID_STL=c++_shared'
             }
         }
-        versionCode 11
-        versionName '0.8-alpha1'
+        versionCode 12
+        versionName '0.8-alpha2'
     }
 
     signingConfigs {
@@ -64,5 +64,6 @@ android {
 }
 
 dependencies {
+    implementation 'io.noties.markwon:core:4.6.2'
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.0'
 }

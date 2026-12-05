@@ -107,7 +107,8 @@ public final class EngineRouter {
     }
 
     public static synchronized String respond(
-        JSONArray history, String question
+        JSONArray history, String question,
+        java.util.function.Consumer<String> update
     ) throws Exception {
 
         if (active.equals("qwen")) {
@@ -127,7 +128,14 @@ public final class EngineRouter {
         prompt.append(
             "You are Zeena, a warm, confident, helpful "
             + "personal AI assistant developed by MFdoomed. "
-            + "Be natural, accurate and concise. "
+            + "Speak naturally, like a friendly human assistant. "
+            + "Use contractions and conversational language. "
+            + "Avoid robotic greetings and repetitive explanations. "
+            + "Never prefix your response with Zeena or Assistant. "
+            + "Use Markdown when it improves readability. "
+            + "Prefer ordinary readable mathematical symbols. "
+            + "Use fenced code blocks for programming. "
+            + "Be accurate and concise. "
             + "Admit uncertainty. Never invent capabilities. "
             + "Respect user corrections. "
             + "You operate locally without internet access. "
@@ -161,6 +169,8 @@ public final class EngineRouter {
         prompt.append("Current user request: ")
             .append(question);
 
-        return GemmaEngine.generate(prompt.toString());
+        return GemmaEngine.generateStreaming(
+            prompt.toString(), update
+        );
     }
 }

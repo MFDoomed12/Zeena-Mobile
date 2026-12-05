@@ -1,6 +1,11 @@
 package com.mfdoomed.zeena
 
 import android.content.Context
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Consumer
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -100,6 +105,66 @@ object GemmaEngine {
             }
 
             return response
+        }
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun generateStreaming(
+        prompt: String,
+        update: Consumer<String>
+    ): String {
+
+        val current = engine
+            ?: throw IllegalStateException(
+                "Gemma is not loaded"
+            )
+
+        current.createConversation().use { conversation ->
+
+            val done = CountDownLatch(1)
+            val failure = AtomicReference<Throwable?>(null)
+            val output = StringBuilder()
+
+            conversation.sendMessageAsync(
+                prompt,
+                object : MessageCallback {
+
+                    override fun onMessage(message: Message) {
+                        synchronized(output) {
+                            output.append(message.toString())
+                            update.accept(output.toString())
+                        }
+                    }
+
+                    override fun onDone() {
+                        done.countDown()
+                    }
+
+                    override fun onError(throwable: Throwable) {
+                        failure.set(throwable)
+                        done.countDown()
+                    }
+                }
+            )
+
+            done.await()
+
+            failure.get()?.let {
+                throw IllegalStateException(
+                    "Gemma streaming failed", it
+                )
+            }
+
+            val answer = synchronized(output) {
+                output.toString().trim()
+            }
+
+            check(answer.isNotEmpty()) {
+                "Gemma returned an empty response"
+            }
+
+            return answer
         }
     }
 
