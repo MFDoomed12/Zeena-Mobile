@@ -532,6 +532,10 @@ public class MainActivity extends Activity {
 
         android.view.Window window=getWindow();
 
+        // Initialise the decor view before configuring
+        // edge-to-edge window behaviour.
+        View decor=window.getDecorView();
+
         window.addFlags(
             android.view.WindowManager.LayoutParams
                 .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
@@ -560,16 +564,43 @@ public class MainActivity extends Activity {
 
             window.setDecorFitsSystemWindows(false);
 
-            android.view.WindowInsetsController controller=
-                window.getInsetsController();
+            // Configure system bar appearance only
+            // after the decor view is attached.
+            Runnable configureBars = () -> {
 
-            if(controller!=null) {
-                controller.setSystemBarsAppearance(
-                    0,
-                    android.view.WindowInsetsController
-                        .APPEARANCE_LIGHT_STATUS_BARS |
-                    android.view.WindowInsetsController
-                        .APPEARANCE_LIGHT_NAVIGATION_BARS);
+                if(isDestroyed()) return;
+
+                android.view.WindowInsetsController controller =
+                    decor.getWindowInsetsController();
+
+                if(controller != null) {
+
+                    controller.setSystemBarsAppearance(
+                        0,
+                        android.view.WindowInsetsController
+                            .APPEARANCE_LIGHT_STATUS_BARS |
+                        android.view.WindowInsetsController
+                            .APPEARANCE_LIGHT_NAVIGATION_BARS
+                    );
+                }
+            };
+
+            if(decor.isAttachedToWindow()) {
+                configureBars.run();
+            } else {
+                decor.addOnAttachStateChangeListener(
+                    new View.OnAttachStateChangeListener() {
+
+                        @Override
+                        public void onViewAttachedToWindow(View v) {
+                            v.removeOnAttachStateChangeListener(this);
+                            v.post(configureBars);
+                        }
+
+                        @Override
+                        public void onViewDetachedFromWindow(View v) {}
+                    }
+                );
             }
 
         } else {
