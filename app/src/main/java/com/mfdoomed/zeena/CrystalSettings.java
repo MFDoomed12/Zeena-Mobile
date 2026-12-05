@@ -175,12 +175,25 @@ public final class CrystalSettings
 
         addView(label("Intelligence",18));
         addView(label(
-            "Qwen3 1.7B · Local native engine",13
+            EngineRouter.name(getContext()) + " · Local AI",13
         ));
         addView(label(
             "Standalone processing · Offline",13
         ));
 
-        addView(label("Zeena Mobile V0.7",12));
+        Button model = new Button(getContext());
+        model.setText("Select AI model");
+        model.setAllCaps(false);
+        model.setTextColor(Color.WHITE);
+        model.setBackground(
+            appearance.glass(dp(18),dp(1),true)
+        );
+        model.setOnClickListener(v -> {
+            if (getContext() instanceof MainActivity) {
+                ((MainActivity)getContext()).chooseEngine();
+            }
+        });
+        addView(model);
+        addView(label("Zeena Mobile V0.8",12));
     }
 }

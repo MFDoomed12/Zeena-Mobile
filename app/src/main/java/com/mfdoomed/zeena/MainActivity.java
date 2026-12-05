@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER);
 
-        reconnect = button("Import model");
+        reconnect = button("AI model");
         clear = button("+ New chat");
 
         toolbar.addView(reconnect,
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         );
 
         TextView footer = text(
-            "ZEENA MOBILE V0.7 ALPHA 1 | MFdoomed",10
+            "ZEENA MOBILE V0.8 ALPHA 1 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(Color.rgb(170,150,190));
@@ -234,14 +234,10 @@ public class MainActivity extends Activity {
             }
         }
 
-        reconnect.setOnClickListener(v -> {
-            if (busy) return;
-            if (ModelManager.exists(this)) {
-                checkEngine();
-            } else {
-                selectModel();
-            }
-        });
+
+        reconnect.setOnClickListener(
+            v -> chooseEngine()
+        );
 
         clear.setOnClickListener(v -> {
             if(busy)return;
@@ -443,6 +439,38 @@ public class MainActivity extends Activity {
         }
     }
 
+    public void chooseEngine() {
+        if (busy) return;
+
+        String[] labels = {
+            "Gemma 4 E2B",
+            "Qwen3 1.7B"
+        };
+
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Zeena Intelligence")
+            .setItems(labels, (dialog, which) -> {
+                EngineRouter.select(
+                    this, which == 0 ? "gemma" : "qwen"
+                );
+
+                engineReady = false;
+                settings.rebuild();
+
+                if (EngineRouter.exists(this)) {
+                    checkEngine();
+                } else {
+                    selectModel();
+                }
+            })
+            .setNeutralButton(
+                "Import selected model",
+                (dialog, which) -> selectModel()
+            )
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
     private void selectModel() {
         if (busy) return;
 
@@ -487,7 +515,7 @@ public class MainActivity extends Activity {
 
         worker.execute(() -> {
             try {
-                ModelManager.importModel(
+                EngineRouter.importModel(
                     getApplicationContext(),
                     uri,
                     percent -> runOnUiThread(() -> {
@@ -526,7 +554,7 @@ public class MainActivity extends Activity {
     private void checkEngine() {
         if (busy) return;
 
-        if (!ModelManager.exists(this)) {
+        if (!EngineRouter.exists(this)) {
             engineReady = false;
 
             status.setText(
@@ -545,14 +573,14 @@ public class MainActivity extends Activity {
         reconnect.setEnabled(false);
         clear.setEnabled(false);
 
-        status.setText("Starting native AI engine...");
+        status.setText("Starting " + EngineRouter.name(this) + "...");
 
         worker.execute(() -> {
             long started =
                 SystemClock.elapsedRealtime();
 
             try {
-                StandaloneEngine.start(
+                EngineRouter.start(
                     getApplicationContext()
                 );
 
@@ -564,7 +592,7 @@ public class MainActivity extends Activity {
                     }
                 });
 
-                String test = StandaloneEngine.selfTest();
+                String test = EngineRouter.selfTest();
 
                 double seconds =
                     (SystemClock.elapsedRealtime()
@@ -573,13 +601,16 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (isDestroyed()) return;
 
-                    engineReady = true;
+                    engineReady =
+                        test.trim().equalsIgnoreCase(
+                            "ZEENA READY"
+                        );
 
-                    reconnect.setText("Engine test");
+                    reconnect.setText("AI model");
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        "Standalone AI - Ready | %.2fs",
+                        EngineRouter.backend() + " | Ready %.2fs",
                         seconds
                     ));
 
@@ -673,7 +704,7 @@ public class MainActivity extends Activity {
         worker.execute(() -> {
             try {
                 String answer =
-                    StandaloneEngine.respond(
+                    EngineRouter.respond(
                         history, value
                     );
 
@@ -707,7 +738,7 @@ public class MainActivity extends Activity {
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        "Standalone AI | Response %.2fs",seconds
+                        EngineRouter.backend() + " | Response %.2fs",seconds
                     ));
 
                     finishRequest();
@@ -723,7 +754,7 @@ public class MainActivity extends Activity {
                         +": "+e.getMessage()
                     );
 
-                    status.setText("Native inference error");
+                    status.setText("AI inference error");
                     finishRequest();
                 });
             }
