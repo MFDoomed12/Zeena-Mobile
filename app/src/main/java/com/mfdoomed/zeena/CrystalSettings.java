@@ -333,6 +333,33 @@ public final class CrystalSettings
         addView(motion);
 
 
+        addView(label("Project Eden",18));
+        String[] collections={"Classic", "Nature", "None"};
+        for(int i=0;i<collections.length;i++) {
+            final int choice=i;
+            Button b=new Button(getContext()); b.setAllCaps(false); b.setTextColor(Color.WHITE);
+            b.setText((appearance.collection()==i?"Selected: ":"")+collections[i]);
+            b.setBackground(appearance.glass(dp(18),dp(1),appearance.collection()==i));
+            b.setOnClickListener(v->{appearance.collection(choice);refresh.run();rebuild();}); addView(b);
+        }
+        if(appearance.collection()==1) {
+            Button variant=new Button(getContext()); variant.setAllCaps(false); variant.setTextColor(Color.WHITE);
+            String[] names=Eden.NAMES;
+            variant.setText("Nature: "+(appearance.variant()<0?"Automatic":names[appearance.variant()]));
+            variant.setBackground(appearance.glass(dp(18),dp(1),false));
+            variant.setOnClickListener(v->{
+                String[] options=new String[names.length+1]; options[0]="Automatic (match accent)";
+                System.arraycopy(names,0,options,1,names.length);
+                new android.app.AlertDialog.Builder(getContext()).setTitle("Nature variant")
+                    .setSingleChoiceItems(options,appearance.variant()+1,(dialog,index)->{
+                        appearance.variant(index-1);dialog.dismiss();refresh.run();rebuild();
+                    }).setNegativeButton("Cancel",null).show();
+            }); addView(variant);
+            slider("Nature opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
+            Switch awakening=new Switch(getContext()); awakening.setText("Nature on startup"); awakening.setTextColor(Color.WHITE);
+            awakening.setChecked(appearance.natureStartup());
+            awakening.setOnCheckedChangeListener((b,v)->{appearance.natureStartup(v);refresh.run();}); addView(awakening);
+        }
         addView(label("Project Aurora",18));
 
         Switch aurora=new Switch(getContext());
@@ -384,7 +411,7 @@ public final class CrystalSettings
             }
         });
         addView(model);
-        addView(label("Zeena Mobile V0.8.4",12));
+        addView(label("Zeena Mobile V0.9",12));
         GlassMotion.bindTree(this,appearance);
     }
 }

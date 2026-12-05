@@ -22,12 +22,14 @@ public final class AuroraView extends View {
 
     private Bitmap atmosphereCache;
     private int cacheAccent;
+    private int cacheSurface;
     private int cacheIntensity=-1;
     private int cacheWidth,cacheHeight;
     private final FlowClock flow=new FlowClock();
     private final RectF bitmapBounds=new RectF();
     private double frozenTime=0;
 
+    private final Eden eden=new Eden();
     private Shader light;
     private Shader bubble;
 
@@ -194,6 +196,7 @@ public final class AuroraView extends View {
         boolean rebuild=atmosphereCache==null
             || cacheWidth!=cw
             || cacheHeight!=ch
+            || cacheSurface!=appearance.surface()
             || cacheAccent!=accent
             || cacheIntensity!=intensity;
 
@@ -209,6 +212,7 @@ public final class AuroraView extends View {
             cacheWidth=cw;
             cacheHeight=ch;
             cacheAccent=accent;
+            cacheSurface=appearance.surface();
             cacheIntensity=intensity;
         }
 
@@ -254,7 +258,20 @@ public final class AuroraView extends View {
         int color=Appearance.mix(
             appearance.accent(),Color.WHITE,.55f);
 
-        for(int i=0;i<count;i++) {
+        int collection=appearance.collection();
+        if(startup && !appearance.natureStartup()) collection=0;
+        int variant=appearance.natureVariant();
+        if(collection==1) {
+            int n=Math.min(count, startup?16:24);
+            for(int i=0;i<n;i++) {
+                double direction=(variant==0 || variant==2)?-1:1;
+                double p=py[i]+direction*t*.018*speed[i];
+                float y=(float)(p-Math.floor(p))*(h+80*density)-40*density;
+                float x=px[i]*w+(float)Math.sin(t*.65+phase[i])*22*density;
+                float r=(7+radius[i]*10)*density;
+                eden.draw(canvas,variant,x,y,r,t,phase[i],appearance.natureOpacity());
+            }
+        } else if(collection==0) for(int i=0;i<count;i++) {
 
             float x=px[i]*w+
                 (float)Math.sin(t*.5+phase[i])*12*density;

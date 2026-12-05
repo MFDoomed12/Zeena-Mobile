@@ -10,13 +10,13 @@ public final class Appearance {
     public static final String[] NAMES = {
         "Amethyst", "Crimson", "Ocean",
         "Emerald", "Rose", "Amber",
-        "Lavender", "Ice"
+        "Obsidian", "Ice"
     };
 
     public static final String[] COLORS = {
         "#A855F7", "#EF4444", "#38BDF8",
         "#10B981", "#EC4899", "#F59E0B",
-        "#818CF8", "#E2E8F0"
+        "#252525", "#E2E8F0"
     };
 
     private final SharedPreferences prefs;
@@ -138,8 +138,17 @@ public final class Appearance {
             Math.max(0,Math.min(100,value))).apply();
     }
 
+    public int collection() { return Math.max(0,Math.min(2,prefs.getInt("eden_collection",0))); }
+    public void collection(int v) { prefs.edit().putInt("eden_collection",v).apply(); }
+    public int variant() { return Math.max(-1,Math.min(7,prefs.getInt("eden_variant",-1))); }
+    public void variant(int v) { prefs.edit().putInt("eden_variant",v).apply(); }
+    public int natureOpacity() { return Math.max(0,Math.min(100,prefs.getInt("eden_opacity",55))); }
+    public void natureOpacity(int v) { prefs.edit().putInt("eden_opacity",v).apply(); }
+    public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
+    public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
+    public int natureVariant() { return variant()<0?selected():variant(); }
     public int surface() {
-        return Color.rgb(10,11,13);
+        return selected()==6 ? Color.BLACK : Color.rgb(10,11,13);
     }
 
     public int muted() {
@@ -192,7 +201,7 @@ public final class Appearance {
 
         d.setStroke(Math.max(1,stroke),
             active
-                ? translucent(accent(),100)
+                ? translucent(selected()==6?Color.LTGRAY:accent(),100)
                 : Color.argb(32,255,255,255));
 
         return d;
