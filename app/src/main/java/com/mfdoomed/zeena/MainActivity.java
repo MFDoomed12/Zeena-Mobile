@@ -34,6 +34,12 @@ public class MainActivity extends Activity {
     private Button awakeningRetry;
     private Button awakeningContinue;
     private ProgressBar awakeningProgress;
+    private Button provisionPause;
+    private ScrollView setupPanel;
+    private LinearLayout awakeningCentre;
+    private volatile boolean provisioning,provisionCancelled;
+    private android.content.SharedPreferences setupPrefs(){return getSharedPreferences("zeena_setup",MODE_PRIVATE);}
+    private boolean shouldProvision(){return setupPrefs().contains("pending")||!EngineRouter.exists(this);}
 
     private boolean startupActive=false;
     private boolean focusMode=false;
@@ -212,7 +218,8 @@ public class MainActivity extends Activity {
         title.setTypeface(
             Typeface.create("sans-serif-medium",
                 Typeface.NORMAL));
-        title.setTextColor(Color.WHITE);
+        title.setTypeface(Typeface.create("serif",Typeface.ITALIC));
+        title.setTextSize(34);title.setLetterSpacing(.035f);title.setTextColor(appearance.controlAccent());
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -240,7 +247,7 @@ public class MainActivity extends Activity {
         status = text("Checking AI engine...",12);
         status.setGravity(Gravity.CENTER);
         status.setPadding(0,dp(8),0,dp(10));
-        root.addView(status);
+        // Technical diagnostics are retained in memory, not displayed in chat.
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER);
@@ -405,7 +412,7 @@ public class MainActivity extends Activity {
         if(Guardian.recovering()){
             status.setText("Guardian: interrupted operation detected");
             startupFailure("Guardian detected an interrupted operation. Graphics are simplified for this session. Retry intelligence or continue without an AI model.");
-        }else checkEngine();
+        }else if(shouldProvision())showProvision();else checkEngine();
     }
 
 
@@ -788,7 +795,7 @@ public class MainActivity extends Activity {
 
         focusMode=next;
 
-        View[] items={menuButton,settingsButton,status,footer};
+        View[] items={menuButton,settingsButton,footer};
         for(View item:items) GlassMotion.visibility(item,!next,appearance);
         GlassMotion.visibility(orb,!next && !settingsOpen,appearance);
 
@@ -836,7 +843,7 @@ public class MainActivity extends Activity {
         awakening.setClickable(true);
         awakening.setFocusableInTouchMode(true);
 
-        LinearLayout centre=new LinearLayout(this);
+        LinearLayout centre=new LinearLayout(this);awakeningCentre=centre;
 
         centre.setOrientation(LinearLayout.VERTICAL);
         centre.setGravity(Gravity.CENTER);
@@ -855,8 +862,9 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(
                 dp(166),dp(166)));
 
-        TextView name=text("ZEENA",36);
-        name.setLetterSpacing(.24f);
+        TextView name=text("Zeena",40);
+        name.setTypeface(Typeface.create("serif",Typeface.ITALIC));name.setTextColor(appearance.controlAccent());
+        name.setLetterSpacing(.045f);
         name.setGravity(Gravity.CENTER);
 
         centre.addView(name);
@@ -894,6 +902,9 @@ public class MainActivity extends Activity {
 
         centre.addView(awakeningStatus);
 
+        provisionPause=button("Pause download");provisionPause.setVisibility(View.GONE);
+        provisionPause.setOnClickListener(v->pauseProvision());
+        centre.addView(provisionPause,new LinearLayout.LayoutParams(dp(220),dp(46)));
         awakeningRetry=button("Retry intelligence");
         awakeningRetry.setVisibility(View.GONE);
 
@@ -904,7 +915,7 @@ public class MainActivity extends Activity {
             awakeningProgress.setVisibility(View.VISIBLE);
 
             startupStage("Retrying intelligence...");
-            checkEngine();
+            if(shouldProvision())showProvision();else checkEngine();
         });
 
         centre.addView(awakeningRetry,
@@ -980,10 +991,12 @@ public class MainActivity extends Activity {
 
         if(awakening==null) return;
 
+        hideProvisionPanel();
         FrameLayout old=awakening;
         LivingGlass oldOrb=awakeningOrb;
 
         awakening=null;
+        awakeningCentre=null;provisionPause=null;
         awakeningOrb=null;
         startupActive=false;
 
@@ -1136,6 +1149,7 @@ public class MainActivity extends Activity {
 
         if(aurora!=null) aurora.refreshAssets();
         if(transitionOverlay!=null && !GlassMotion.canAnimate(this,appearance))finishStartupTransition(transitionOverlay);
+        title.setTextColor(appearance.controlAccent());
         input.setHighlightColor((appearance.controlAccent()&0xffffff)|0x66000000);
         menuButton.invalidate();
         settingsButton.invalidate();
@@ -1197,6 +1211,8 @@ public class MainActivity extends Activity {
         if(listen!=null && listen.recording()){listen.cancel();return;}
 
         if(startupActive) {
+            if(provisioning){pauseProvision();return;}
+            if(setupPanel!=null){deferProvision();return;}
             if(!busy) dismissAwakening();
             return;
         }
@@ -1214,6 +1230,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         foreground=false;
+        if(provisioning)pauseProvision();
         if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();
         updateGraphics();
@@ -1526,7 +1543,7 @@ public class MainActivity extends Activity {
 
                     stage.removeView(old);
 
-                    if(navigationOpen) return;
+                    if(navigationOpen||startupActive) return;
 
                     root.setVisibility(View.VISIBLE);
                     root.setAlpha(0f);
@@ -1695,7 +1712,7 @@ public class MainActivity extends Activity {
                 if (EngineRouter.exists(this)) {
                     checkEngine();
                 } else {
-                    selectModel();
+                    showProvision();
                 }
             })
             .setNeutralButton(
@@ -1734,7 +1751,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent, PICK_MODEL);
         } catch (Exception e) {
-            status.setText("Unable to open file picker");
+            status.setText("Unable to open file picker");Toast.makeText(this,"Unable to open file picker",Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1819,6 +1836,88 @@ public class MainActivity extends Activity {
         });
     }
 
+
+    public String performanceStatus(){return status==null?"Not initialised":status.getText().toString();}
+    public void setupModels(){if(busy||listen==null||listen.active())return;showProvision();}
+    private void hideProvisionPanel(){
+        if(setupPanel!=null){if(awakening!=null)awakening.removeView(setupPanel);setupPanel=null;}
+        if(awakeningCentre!=null)awakeningCentre.setVisibility(View.VISIBLE);
+    }
+    private void deferProvision(){
+        hideProvisionPanel();
+        setupPrefs().edit().remove("pending").apply();
+        if(engineReady||!Guardian.recovering()){dismissAwakening();}
+        else startupFailure("Setup deferred. Retry intelligence or continue to Zeena.");
+    }
+    private void showProvision(){
+        if(busy||isDestroyed()||setupPanel!=null)return;
+        if(!startupActive){
+            if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
+            if(settingsOpen)toggleSettings();
+            hideKeyboard();chat.removeAllViews();showAwakening();
+        }
+        long ram=Provision.ram(this);boolean compatible=Provision.arm()&&ram>=3*Provision.G;
+        if(!compatible){startupFailure("Automatic setup requires ARM64 and at least 3 GiB usable physical RAM. This device does not meet the preliminary requirements.");return;}
+        String recommended=ram>=7*Provision.G?"gemma":"qwen";
+        String selected=EngineRouter.selected(this);
+        String pending=setupPrefs().getString("pending","");
+        String initial=!pending.isEmpty()?pending:GemmaModelManager.exists(this)&&(!ModelManager.exists(this)||!selected.equals("qwen"))?"gemma":ModelManager.exists(this)?"qwen":recommended;
+        String[] names={"Gemma 4 E2B · 2.59 GB", "Qwen3 1.7B · 1.28 GB"};
+        final int[] choice={initial.equals("gemma")?0:1};
+        awakeningCentre.setVisibility(View.GONE);
+        setupPanel=new ScrollView(this);setupPanel.setFillViewport(true);setupPanel.setClipToPadding(false);
+        setupPanel.setVerticalScrollBarEnabled(false);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);form.setPadding(dp(6),dp(24),dp(6),dp(16));
+        setupPanel.addView(form,new ScrollView.LayoutParams(-1,-2));
+        TextView signature=text("Zeena",48);signature.setTypeface(Typeface.create("serif",Typeface.ITALIC));signature.setLetterSpacing(.045f);signature.setTextColor(appearance.controlAccent());signature.setGravity(Gravity.CENTER);form.addView(signature,new LinearLayout.LayoutParams(-1,-2));
+        TextView heading=text("Welcome to Zeena",25);heading.setGravity(Gravity.CENTER);heading.setPadding(0,dp(8),0,dp(5));form.addView(heading);
+        TextView introduction=text("Your personal intelligence. Your device. Your privacy.",14);introduction.setGravity(Gravity.CENTER);introduction.setTextColor(appearance.muted());introduction.setPadding(0,0,0,dp(20));form.addView(introduction);
+        LinearLayout glass=new LinearLayout(this);glass.setOrientation(1);glass.setPadding(dp(16),dp(16),dp(16),dp(16));GlassMotion.material(glass,appearance,26,false);
+        form.addView(glass,new LinearLayout.LayoutParams(-1,-2));
+        TextView compatibility=text(String.format(java.util.Locale.UK,"Device check · ARM64\n%.1f GiB physical RAM · %.1f GiB free storage",ram/(double)Provision.G,getFilesDir().getUsableSpace()/(double)Provision.G),14);compatibility.setTextColor(appearance.controlAccent());glass.addView(compatibility);
+        TextView modelHeading=text("Choose your intelligence",18);modelHeading.setPadding(0,dp(18),0,dp(8));glass.addView(modelHeading);
+        RadioGroup group=new RadioGroup(this);for(int i=0;i<2;i++){RadioButton radio=new RadioButton(this);radio.setId(700+i);radio.setText(names[i]+((i==0&&recommended.equals("gemma"))||(i==1&&recommended.equals("qwen"))?"\nRecommended for this device":""));radio.setTextColor(Color.WHITE);radio.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));radio.setMinHeight(dp(54));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));}group.check(700+choice[0]);glass.addView(group);
+        CheckBox voice=new CheckBox(this);voice.setText("Offline voice recognition · 32 MB");voice.setTextColor(Color.WHITE);voice.setChecked(setupPrefs().getBoolean("voice",true));voice.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));glass.addView(voice);
+        TextView estimate=text("",13);estimate.setTextColor(appearance.muted());estimate.setPadding(0,dp(10),0,dp(10));glass.addView(estimate);
+        TextView privacy=text("Models are downloaded over HTTPS from Hugging Face. Wi-Fi is recommended. No conversation or audio data is included in these requests. Chat and voice recognition run locally after setup.\n\nThe downloaded models are verified before activation. Device compatibility is confirmed by the Guardian self-test.",13);privacy.setTextColor(appearance.muted());glass.addView(privacy);
+        Button install=button("Install Zeena");install.setBackground(appearance.glass(dp(24),dp(1),true));LinearLayout.LayoutParams installParams=new LinearLayout.LayoutParams(-1,dp(52));installParams.topMargin=dp(16);form.addView(install,installParams);
+        Button later=button("Not now");LinearLayout.LayoutParams laterParams=new LinearLayout.LayoutParams(-1,dp(46));laterParams.topMargin=dp(8);form.addView(later,laterParams);
+        Runnable refreshEstimate=()->{
+            Provision.Spec model=Provision.language(this,choice[0]==0?"gemma":"qwen");long remaining=Provision.remaining(model)+(voice.isChecked()?Provision.remaining(Provision.speech(this)):0);
+            boolean space=remaining==0||getFilesDir().getUsableSpace()>=remaining+536870912L;
+            estimate.setText(String.format(java.util.Locale.UK,"Estimated remaining download: %.2f GB%s%s",remaining/1000000000.0,choice[0]==0&&ram<7*Provision.G?"\nGemma may be too demanding for this device.":"",space?"":"\nFree more internal storage before installing."));
+            install.setEnabled(space);install.setAlpha(space?1f:.55f);
+        };
+        group.setOnCheckedChangeListener((g,id)->{if(id==700||id==701){choice[0]=id-700;refreshEstimate.run();}});voice.setOnCheckedChangeListener((v,checked)->refreshEstimate.run());refreshEstimate.run();
+        install.setOnClickListener(v->startProvision(choice[0]==0?"gemma":"qwen",voice.isChecked()));later.setOnClickListener(v->deferProvision());
+        FrameLayout.LayoutParams panelParams=new FrameLayout.LayoutParams(-1,-1);panelParams.bottomMargin=dp(36);awakening.addView(setupPanel,panelParams);
+        setupPanel.requestFocus();updateSafeArea();updateGraphics();
+        if(GlassMotion.canAnimate(this,appearance)){setupPanel.setAlpha(0f);setupPanel.setTranslationY(dp(12));setupPanel.animate().alpha(1f).translationY(0f).setDuration(380).start();}
+    }
+    private void pauseProvision(){if(!provisioning)return;provisionCancelled=true;if(provisionPause!=null){provisionPause.setEnabled(false);provisionPause.setText("Pausing…");}startupStage("Pausing safely. Partial downloads will be retained.");}
+    private void startProvision(String model,boolean voice){
+        if(busy||isDestroyed()||!startupActive)return;
+        boolean fresh=!GemmaModelManager.exists(this)&&!ModelManager.exists(this);
+        if(!setupPrefs().edit().putString("pending",model).putBoolean("voice",voice).commit()){Toast.makeText(this,"Cannot save setup state. Check storage.",Toast.LENGTH_LONG).show();return;}
+        if(fresh){appearance.performance(Provision.ram(this)>=7*Provision.G?1:0);applyAppearance();}
+        hideProvisionPanel();
+        awakeningRetry.setVisibility(View.GONE);awakeningContinue.setVisibility(View.GONE);awakeningProgress.setVisibility(View.VISIBLE);awakeningProgress.setIndeterminate(true);
+        provisionPause.setText("Pause download");provisionPause.setEnabled(true);provisionPause.setVisibility(View.VISIBLE);
+        provisioning=true;provisionCancelled=false;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        busy=true;engineReady=false;send.setEnabled(false);clear.setEnabled(false);reconnect.setEnabled(false);updateGraphics();
+        startupStage("Preparing verified model installation…");
+        worker.execute(()->{long ticket=0;String error=null;try{
+            ticket=Guardian.begin(getApplicationContext(),"model setup");
+            EngineRouter.stop();
+            Provision.Progress progress=(m,p)->runOnUiThread(()->{if(!isDestroyed()&&provisioning&&!provisionCancelled){startupStage(m);status.setText(m);awakeningProgress.setIndeterminate(p<0);if(p>=0)awakeningProgress.setProgress(p);}});
+            Provision.install(Provision.language(getApplicationContext(),model),progress,()->provisionCancelled);
+            if(voice)Provision.install(Provision.speech(getApplicationContext()),progress,()->provisionCancelled);
+            Provision.ensureRunning(()->provisionCancelled);
+            if(!getSharedPreferences("zeena_engine",MODE_PRIVATE).edit().putString("model",model).commit())throw new IOException("Cannot save selected intelligence");
+            if(!setupPrefs().edit().remove("pending").commit())throw new IOException("Cannot finalise setup state");
+        }catch(Exception|LinkageError e){error=provisionCancelled?"Download paused. Your partial files are retained.":e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}finally{Guardian.end(getApplicationContext(),ticket);}
+        final String failure=error;runOnUiThread(()->{if(isDestroyed())return;provisioning=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);provisionPause.setVisibility(View.GONE);awakeningProgress.setIndeterminate(true);finishRequest();if(failure==null){awakeningRetry.setText("Retry intelligence");awakeningRetry.setOnClickListener(v->{awakeningRetry.setVisibility(View.GONE);awakeningContinue.setVisibility(View.GONE);awakeningProgress.setVisibility(View.VISIBLE);checkEngine();});checkEngine();}else{startupFailure("Setup could not finish. Retry to resume.\n"+failure);awakeningRetry.setText("Resume setup");awakeningRetry.setOnClickListener(v->showProvision());status.setText("Setup incomplete");}});});
+    }
 
     private void checkEngine() {
 
@@ -1966,9 +2065,8 @@ public class MainActivity extends Activity {
 
         if (!engineReady
             && Intelligence.answer(this, value) == null) {
-            status.setText(
-                "Import or initialise the AI model first"
-            );
+            status.setText("Import or initialise the AI model first");
+            Toast.makeText(this,"Set up intelligence in Settings first.",Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -2122,6 +2220,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if(provisioning)provisionCancelled=true;
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         GlassMotion.inference(false);
         if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();

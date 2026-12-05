@@ -10,10 +10,10 @@ public final class ModelManager {
     private static final String MODEL_NAME =
         "Qwen3-1.7B-Q4_K_M.gguf";
 
-    private static final long EXPECTED_SIZE =
+    static final long EXPECTED_SIZE =
         1282439264L;
 
-    private static final String EXPECTED_HASH =
+    static final String EXPECTED_HASH =
         "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5";
 
     public interface Progress {

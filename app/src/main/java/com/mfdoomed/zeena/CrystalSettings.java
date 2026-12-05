@@ -333,6 +333,7 @@ public final class CrystalSettings
             }
         });
         addView(model);
+        tile("Automatic model installation",()->((MainActivity)getContext()).setupModels());
         tile("Import offline speech model",()->((MainActivity)getContext()).pickSpeechModel());
     }
     private void performancePage(){
@@ -376,7 +377,7 @@ public final class CrystalSettings
             12));
 
         TextView diagnostic=label(
-            Velocity.diagnostics(
+            ((MainActivity)getContext()).performanceStatus()+"\n\n"+Velocity.diagnostics(
                 getContext(),appearance),13);
 
         addView(diagnostic);
@@ -391,7 +392,7 @@ public final class CrystalSettings
 
         check.setOnClickListener(v ->
             diagnostic.setText(
-                Velocity.diagnostics(
+                ((MainActivity)getContext()).performanceStatus()+"\n\n"+Velocity.diagnostics(
                     getContext(),appearance)));
 
         addView(check);
@@ -469,8 +470,8 @@ public final class CrystalSettings
         addView(label("Guardian · Local model integrity checks · Offline",14));
         tile("Copy Guardian diagnostic report",()->((MainActivity)getContext()).copyGuardianReport());
         if(appearance.safeMode())tile("Restore normal graphics",()->((MainActivity)getContext()).restoreGraphics());
-        String[] names={"V0.9.9.2 — Guardian","V0.9.9.1 — Perfection","V0.9.8.2 — Resonance II","V0.9.8.1 — Resonance","V0.9.8 — Listen","V0.9.7.2 — Flow","V0.9.7.1 — Clarity","V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
-        String[] changes={"Recovery journal, verified speech models, import safeguards and consistent focus FPS.","Frame pacing, unified controls, portrait caching and smoother writing/voice presentation.","Incremental speech transcription and cinematic startup.","Inline microphone interface and spelling context.","Offline Whisper speech input.","Adaptive startup scheduling and transition.","Character reveal and Markdown preview improvements.","Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        String[] names={"V1.0 — Horizon","V0.9.9.2 — Guardian","V0.9.9.1 — Perfection","V0.9.8.2 — Resonance II","V0.9.8.1 — Resonance","V0.9.8 — Listen","V0.9.7.2 — Flow","V0.9.7.1 — Clarity","V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Automatic model setup, device checks, verified downloads and theme-aware branding.","Recovery journal, verified speech models, import safeguards and consistent focus FPS.","Frame pacing, unified controls, portrait caching and smoother writing/voice presentation.","Incremental speech transcription and cinematic startup.","Inline microphone interface and spelling context.","Offline Whisper speech input.","Adaptive startup scheduling and transition.","Character reveal and Markdown preview improvements.","Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
         for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }

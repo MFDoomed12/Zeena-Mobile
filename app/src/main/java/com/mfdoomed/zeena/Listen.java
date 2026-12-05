@@ -32,7 +32,7 @@ public final class Listen {
  Guardian.verify(tmp,Guardian.WHISPER_HASH,0);Guardian.invalidate(model);
  if(!tmp.renameTo(model))throw new IOException("Cannot save model");msg="Speech model imported";
  }catch(Exception e){msg="Speech import failed: "+e.getMessage();}finally{tmp.delete();}final String m=msg;a.runOnUiThread(()->{active=false;if(!a.isDestroyed())toast(m);});}).start();}
- void open(){if(active||blocked.getAsBoolean())return;if(!model.isFile()){GlassMotion.dialog(a,appearance).setTitle("Project Listen").setMessage("Import the Whisper Tiny English GGML model first.").setPositiveButton("Import",(d,w)->pick()).setNegativeButton("Cancel",null).show();return;}
+ void open(){if(active||blocked.getAsBoolean())return;if(!model.isFile()){GlassMotion.dialog(a,appearance).setTitle("Project Listen").setMessage("Install the offline speech model to talk to Zeena.").setPositiveButton("Automatic setup",(d,w)->((MainActivity)a).setupModels()).setNeutralButton("Import file",(d,w)->pick()).setNegativeButton("Cancel",null).show();return;}
  if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},605);return;}
  active=true;stop=false;cancelled=false;
  draft=input.getText().toString();inputEnabled=input.isEnabled();hideComposer();input.setEnabled(false);
