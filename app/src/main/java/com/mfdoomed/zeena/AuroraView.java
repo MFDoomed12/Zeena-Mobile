@@ -214,7 +214,7 @@ public final class AuroraView extends View {
 
         if(focus) fps=Math.min(fps,15);
 
-        if(startup) fps=Math.min(fps,15);
+        if(startup) fps=Math.min(fps,busy?8:15);
 
         frozenTime=flow.update(
             motion,appearance.auroraSpeed()/50f);
@@ -286,7 +286,7 @@ public final class AuroraView extends View {
 
         int count=Velocity.particles(
             getContext(),appearance,
-            startup?32:appearance.particles());
+            startup?(busy?5:10):appearance.particles());
 
         // Inference uses only the cached atmospheric lighting.
         // Restore full artwork and particles when the request finishes.

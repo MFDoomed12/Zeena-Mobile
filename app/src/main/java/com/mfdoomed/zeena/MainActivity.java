@@ -333,20 +333,6 @@ public class MainActivity extends Activity {
 
         restoreMemory();
 
-        bubble(
-            "Hey! I'm Zeena. What shall we do today?",
-            false
-        );
-
-        for(int i=0;i<history.length();i++) {
-            JSONObject m=history.optJSONObject(i);
-            if(m!=null) {
-                bubble(m.optString("content"),
-                    m.optString("role").equals("user"));
-            }
-        }
-
-
         reconnect.setOnClickListener(
             v -> chooseEngine()
         );
@@ -788,7 +774,7 @@ public class MainActivity extends Activity {
 
         if(awakeningOrb!=null) {
             awakeningOrb.running(
-                foreground && startupActive);
+                foreground && startupActive && !busy);
         }
     }
 
@@ -955,6 +941,20 @@ public class MainActivity extends Activity {
         startupActive=false;
 
         if(oldOrb!=null) oldOrb.running(false);
+
+        bubble(
+            "Hey! I'm Zeena. What shall we do today?",
+            false
+        );
+
+        for(int i=0;i<history.length();i++) {
+            JSONObject m=history.optJSONObject(i);
+            if(m!=null) {
+                bubble(m.optString("content"),
+                    m.optString("role").equals("user"));
+            }
+        }
+
 
         root.setVisibility(View.VISIBLE);
         root.requestFocus();
@@ -1608,6 +1608,7 @@ public class MainActivity extends Activity {
         if (busy) return;
 
         String[] labels = {
+            "Automatic",
             "Gemma 4 E2B",
             "Qwen3 1.7B"
         };
@@ -1616,7 +1617,7 @@ public class MainActivity extends Activity {
             .setTitle("Zeena Intelligence")
             .setItems(labels, (dialog, which) -> {
                 EngineRouter.select(
-                    this, which == 0 ? "gemma" : "qwen"
+                    this, which == 0 ? "auto" : which == 1 ? "gemma" : "qwen"
                 );
 
                 engineReady = false;
@@ -1636,8 +1637,13 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    private String importTarget="gemma";
     private void selectModel() {
         if (busy) return;
+        new android.app.AlertDialog.Builder(this).setTitle("Import model").setItems(new String[]{"Gemma 4 E2B","Qwen3 1.7B"},(d,i)->openModelPicker(i==0?"gemma":"qwen")).show();
+    }
+    private void openModelPicker(String target) {
+        importTarget=target;
 
         Intent intent = new Intent(
             Intent.ACTION_OPEN_DOCUMENT
@@ -1698,7 +1704,7 @@ public class MainActivity extends Activity {
             try {
                 EngineRouter.importModel(
                     getApplicationContext(),
-                    uri,
+                    uri, importTarget,
                     percent -> runOnUiThread(() -> {
                         if (!isDestroyed()) {
                             status.setText(
@@ -1943,7 +1949,7 @@ public class MainActivity extends Activity {
             try {
                 String answer =
                     EngineRouter.respond(
-                        history, value, partial -> {
+                        getApplicationContext(), history, value, partial -> {
                         firstToken.compareAndSet(0,SystemClock.elapsedRealtime());
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;

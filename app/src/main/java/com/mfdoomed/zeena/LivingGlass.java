@@ -164,7 +164,7 @@ public final class LivingGlass extends View {
 
         shape.reset();
 
-        int points=64;
+        int points=startupMode?32:64;
 
         for(int i=0;i<=points;i++) {
 

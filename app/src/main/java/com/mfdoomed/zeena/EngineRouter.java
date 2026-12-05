@@ -7,7 +7,8 @@ import org.json.JSONObject;
 
 public final class EngineRouter {
 
-    private static String active = "";
+    private static volatile String active = "";
+    private static long lastSwitch=0;
 
     public static String selected(Context c) {
         return c.getSharedPreferences(
@@ -22,21 +23,19 @@ public final class EngineRouter {
     }
 
     public static boolean exists(Context c) {
-        return selected(c).equals("gemma")
-            ? GemmaModelManager.exists(c)
-            : ModelManager.exists(c);
+        return selected(c).equals("auto") ? available(c,"gemma") || available(c,"qwen") : available(c,selected(c));
     }
 
     public static String name(Context c) {
-        return selected(c).equals("gemma")
+        return selected(c).equals("auto") ? "Automatic" : selected(c).equals("gemma")
             ? "Gemma 4 E2B"
             : "Qwen3 1.7B";
     }
 
     public static synchronized void importModel(
-        Context c, Uri uri, ModelManager.Progress progress
+        Context c, Uri uri, String target, ModelManager.Progress progress
     ) throws Exception {
-        if (selected(c).equals("gemma")) {
+        if (target.equals("gemma")) {
             GemmaModelManager.importModel(
                 c, uri, progress::update
             );
@@ -60,6 +59,21 @@ public final class EngineRouter {
         throws Exception {
 
         String requested = selected(c);
+        if(requested.equals("auto")) {
+            requested=available(c,active)?active:available(c,"gemma")?"gemma":"qwen";
+            try { load(c,requested); } catch(Exception | LinkageError e) {
+                String other=requested.equals("gemma")?"qwen":"gemma";
+                if(!available(c,other)) throw e;
+                load(c,other);
+            }
+        } else load(c,requested);
+    }
+
+    private static boolean available(Context c,String model) {
+        return model.equals("gemma")?GemmaModelManager.exists(c):model.equals("qwen") && ModelManager.exists(c);
+    }
+
+    private static void load(Context c,String requested) throws Exception {
 
         if (requested.equals(active)) {
             if (requested.equals("gemma")
@@ -81,6 +95,7 @@ public final class EngineRouter {
         }
 
         active = requested;
+        lastSwitch=android.os.SystemClock.elapsedRealtime();
     }
 
     public static synchronized String backend() {
@@ -107,9 +122,29 @@ public final class EngineRouter {
     }
 
     public static synchronized String respond(
-        JSONArray history, String question,
+        Context c, JSONArray history, String question,
         java.util.function.Consumer<String> update
     ) throws Exception {
+        if(!selected(c).equals("auto")) return generate(history,question,update);
+        String q=question.toLowerCase(java.util.Locale.ROOT);
+        boolean technical=q.matches("(?s).*\\b(debug|python|java|kotlin|javascript|sql|algorithm|equation|code|programming)\\b.*");
+        boolean creative=q.matches("(?s).*\\b(story|poem|creative|roleplay|explain|summarise|summarize)\\b.*");
+        String target=technical?"qwen":creative?"gemma":active;
+        if(!available(c,target) || (available(c,active) && android.os.SystemClock.elapsedRealtime()-lastSwitch<30000)) target=active;
+        if(!available(c,target)) target=available(c,"gemma")?"gemma":"qwen";
+        final boolean[] emitted={false};
+        try {
+            load(c,target);
+            return generate(history,question,p->{emitted[0]=true;update.accept(p);});
+        } catch(Exception | LinkageError e) {
+            String other=target.equals("gemma")?"qwen":"gemma";
+            if(emitted[0] || !available(c,other)) throw e;
+            load(c,other);
+            return generate(history,question,update);
+        }
+    }
+
+    private static String generate(JSONArray history,String question,java.util.function.Consumer<String> update) throws Exception {
 
         if (active.equals("qwen")) {
             return StandaloneEngine.respond(
