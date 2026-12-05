@@ -20,6 +20,9 @@ public final class Appearance {
     };
 
     private final SharedPreferences prefs;
+    private boolean safeMode;
+    public boolean safeMode(){return safeMode;}
+    public void safeMode(boolean value){safeMode=value;}
 
     public Appearance(Context context) {
         prefs = context.getSharedPreferences(
@@ -72,7 +75,7 @@ public final class Appearance {
     public void writingSpeed(int v){prefs.edit().putInt("writing_speed",v).apply();}
 
     public boolean motion() {
-        return prefs.getBoolean("motion", true);
+        return !safeMode && prefs.getBoolean("motion", true);
     }
 
     public void motion(boolean enabled) {

@@ -204,6 +204,8 @@ public final class AuroraView extends View {
 
         if(w<=0 || h<=0) return;
 
+        if(appearance.safeMode()){canvas.drawColor(appearance.surface());pacer.stop();return;}
+
         shaders();
 
         int fps=Velocity.fps(
@@ -214,7 +216,7 @@ public final class AuroraView extends View {
             && appearance.auroraMotion()
             && running && (!busy || startup) && fps>0;
 
-        if(focus) fps=Math.min(fps,15);
+        // Focus uses the selected profile; Velocity still enforces thermal and battery limits.
 
         
 

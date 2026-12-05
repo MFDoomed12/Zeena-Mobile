@@ -29,6 +29,8 @@ public final class ModelManager {
         );
     }
 
+    static void verifyInstalled(Context context)throws IOException {Guardian.verifyOnce(modelFile(context),EXPECTED_HASH,EXPECTED_SIZE);}
+
     public static boolean exists(Context context) {
         File file = modelFile(context);
 
@@ -146,6 +148,7 @@ public final class ModelManager {
                 );
             }
 
+            Guardian.invalidate(target);
             if (!temporary.renameTo(target)) {
                 throw new IOException(
                     "Cannot finalise model import"

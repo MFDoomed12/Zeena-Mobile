@@ -28,15 +28,26 @@ public final class HashiraOutline {
  }
  public static File file(Context c,int k){return new File(c.getFilesDir(),"hashira_outline_"+k+".png");}
  public static File eyeFile(Context c,int k){return new File(c.getFilesDir(),"hashira_eyes_"+k+".png");}
- public static void importPng(Context c,Uri uri,int k,boolean eye)throws IOException{
-  BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-  try(InputStream in=c.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,o);}
-  if(o.outWidth<1||o.outHeight<1||!"image/png".equals(o.outMimeType))throw new IOException("Choose a transparent PNG");
-  o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1600)o.inSampleSize*=2;o.inJustDecodeBounds=false;
-  Bitmap b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=BitmapFactory.decodeStream(in,null,o);}
-  if(b==null)throw new IOException("Invalid image");
-  File dest=eye?eyeFile(c,k):file(c,k),tmp=File.createTempFile("outline", ".tmp",c.getFilesDir());
-  try{try(FileOutputStream out=new FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Write failed");}if(!tmp.renameTo(dest))throw new IOException("Save failed");}finally{b.recycle();tmp.delete();}
+ public static synchronized void importPng(Context c,Uri uri,int k,boolean eye)throws IOException{
+  if(k<0||k>7)throw new IOException("Invalid character selection");
+  if(c.getFilesDir().getUsableSpace()<64L*1024*1024)throw new IOException("Insufficient storage for artwork");
+  if(Guardian.lowMemory(c))throw new IOException("Android reports low memory; try again later");
+  File source=File.createTempFile("artwork-source", ".tmp",c.getFilesDir()),tmp=null;Bitmap bitmap=null;
+  try{
+   try(InputStream in=c.getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(source)){
+    if(in==null)throw new IOException("Cannot open artwork");byte[] buffer=new byte[65536];long total=0;int n;
+    while((n=in.read(buffer))!=-1){total+=n;if(total>16L*1024*1024)throw new IOException("Artwork exceeds 16 MiB");out.write(buffer,0,n);}
+   }
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(source.getPath(),o);
+   if(o.outWidth<1||o.outHeight<1||!"image/png".equals(o.outMimeType))throw new IOException("Choose a transparent PNG");
+   if(o.outWidth>8192||o.outHeight>8192||(long)o.outWidth*o.outHeight>32_000_000L)throw new IOException("Artwork dimensions too large");
+   o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1600)o.inSampleSize*=2;o.inJustDecodeBounds=false;
+   bitmap=BitmapFactory.decodeFile(source.getPath(),o);if(bitmap==null)throw new IOException("Invalid image");
+   File dest=eye?eyeFile(c,k):file(c,k);tmp=File.createTempFile("outline", ".tmp",c.getFilesDir());
+   try(FileOutputStream out=new FileOutputStream(tmp)){if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Write failed");out.getFD().sync();}
+   if(!tmp.renameTo(dest))throw new IOException("Save failed");
+  }catch(OutOfMemoryError e){throw new IOException("Not enough memory to import artwork",e);}
+  finally{if(bitmap!=null)bitmap.recycle();source.delete();if(tmp!=null)tmp.delete();}
  }
  public void draw(Canvas c,Context ctx,Appearance a,float w,float h,double t,boolean dim){
   if(w<=0 || h<=0)return;

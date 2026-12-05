@@ -76,6 +76,12 @@ public class MainActivity extends Activity {
     private Button send, reconnect, clear;
     private CrystalIcon mic;
     private Listen listen;
+    private boolean recoveryScreen;
+    private long requestEpoch;
+    private void watchdog(String operation){
+        final long epoch=++requestEpoch;
+        writingHandler.postDelayed(()->{if(!isDestroyed()&&busy&&epoch==requestEpoch){String message=operation+" is taking longer than expected. If it remains stuck, force stop Zeena in Android app settings and reopen it.";status.setText(message);startupStage(message);if(foreground&&!startupActive)Toast.makeText(this,message,Toast.LENGTH_LONG).show();}},90000);
+    }
 
     private final ExecutorService worker =
         Executors.newSingleThreadExecutor();
@@ -189,6 +195,7 @@ public class MainActivity extends Activity {
 
     private void initialiseZeena(Bundle state) {
         appearance = new Appearance(this);
+        appearance.safeMode(Guardian.recovering());
         renderer = new ResponseRenderer(this);
         configureWindow();
 
@@ -395,33 +402,19 @@ public class MainActivity extends Activity {
         send.setOnClickListener(v -> submit());
 
         showAwakening();
-        checkEngine();
+        if(Guardian.recovering()){
+            status.setText("Guardian: interrupted operation detected");
+            startupFailure("Guardian detected an interrupted operation. Graphics are simplified for this session. Retry intelligence or continue without an AI model.");
+        }else checkEngine();
     }
 
 
 
     private void showGuardianRecovery(Throwable error) {
 
-        StringWriter writer = new StringWriter();
-        error.printStackTrace(new PrintWriter(writer));
-
-        String report =
-            "ZEENA GUARDIAN RECOVERY\n"
-            + "V"+installedVersion()+"\n\n"
-            + writer.toString();
-
-        try {
-            File file = new File(
-                getFilesDir(),"guardian_crash.txt");
-
-            try(FileOutputStream out =
-                new FileOutputStream(file)) {
-
-                out.write(report.getBytes(
-                    StandardCharsets.UTF_8));
-            }
-
-        } catch(Exception ignored) {}
+        recoveryScreen=true;
+        Guardian.crash(this,error);
+        String report="V"+installedVersion()+"\n"+Guardian.report(error);
 
         if(aurora != null) {
             aurora.state(false,false,false,false);
@@ -468,8 +461,7 @@ public class MainActivity extends Activity {
         TextView message = new TextView(this);
 
         message.setText(
-            "Startup encountered an error.\n"
-            + "Please copy the diagnostic report.");
+            "Startup encountered an error. Your original data has not been reset.\nPlease copy the diagnostic report for MFdoomed.");
 
         message.setTextSize(15);
         message.setTextColor(Color.LTGRAY);
@@ -1235,7 +1227,7 @@ public class MainActivity extends Activity {
         foreground=true;
         updateGraphics();
         super.onResume();
-        if(appearance != null && orb != null) {
+        if(!recoveryScreen && appearance != null && orb != null) {
             applyAppearance();
         }
     }
@@ -1682,7 +1674,7 @@ public class MainActivity extends Activity {
     }
 
     public void chooseEngine() {
-        if (busy) return;
+        if (busy || (listen!=null&&listen.active())) return;
 
         String[] labels = {
             "Automatic",
@@ -1714,14 +1706,19 @@ public class MainActivity extends Activity {
             .show();
     }
 
-    public void pickSpeechModel(){if(listen!=null)listen.pick();}
+    public void copyGuardianReport(){
+        android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Zeena Guardian",Guardian.diagnostics(this)));Toast.makeText(this,"Guardian report copied",Toast.LENGTH_SHORT).show();}
+    }
+    public void restoreGraphics(){if(!busy&&appearance.safeMode()){appearance.safeMode(false);applyAppearance();settings.rebuild();}}
+    public void pickSpeechModel(){if(!busy&&listen!=null)listen.pick();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
         super.onRequestPermissionsResult(requestCode,permissions,results);
-        if(requestCode==605 && listen!=null && results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)listen.open();
+        if(requestCode==605&&listen!=null){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)listen.open();else listen.toast("Microphone permission denied. Text chat is still available.");}
     }
     private String importTarget="gemma";
     private void selectModel() {
-        if (busy) return;
+        if (busy || (listen!=null&&listen.active())) return;
         GlassMotion.dialog(this,appearance).setTitle("Import model").setItems(new String[]{"Gemma 4 E2B","Qwen3 1.7B"},(d,i)->openModelPicker(i==0?"gemma":"qwen")).show();
     }
     private void openModelPicker(String target) {
@@ -1757,7 +1754,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(
             requestCode, resultCode, data
         );
-        if(requestCode==604){if(resultCode==RESULT_OK && data!=null && data.getData()!=null && listen!=null)listen.importModel(data.getData());return;}
+        if(requestCode==604){if(!busy&&resultCode==RESULT_OK && data!=null && data.getData()!=null && listen!=null)listen.importModel(data.getData());return;}
 
         if(requestCode==602||requestCode==603){
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
@@ -1769,7 +1766,7 @@ public class MainActivity extends Activity {
             || resultCode != RESULT_OK
             || data == null
             || data.getData() == null
-            || busy) return;
+            || busy || (listen!=null&&listen.active())) return;
 
         Uri uri = data.getData();
 
@@ -1783,6 +1780,7 @@ public class MainActivity extends Activity {
         status.setText("Importing AI model... 0%");
         updateGraphics();
 
+        watchdog("Model import");
         worker.execute(() -> {
             try {
                 EngineRouter.importModel(
@@ -1824,7 +1822,7 @@ public class MainActivity extends Activity {
 
     private void checkEngine() {
 
-        if(busy) return;
+        if(busy || (listen!=null&&listen.active())) return;
 
         startupStage("Checking local AI model...");
 
@@ -1859,11 +1857,13 @@ public class MainActivity extends Activity {
 
         updateGraphics();
 
+        watchdog("AI initialisation");
         worker.execute(() -> {
 
             long started=SystemClock.elapsedRealtime();
-
+            long ticket=0;
             try {
+                ticket=Guardian.begin(getApplicationContext(),"AI initialisation");
 
                 EngineRouter.start(
                     getApplicationContext());
@@ -1890,6 +1890,8 @@ public class MainActivity extends Activity {
                     /1000.0;
 
                 String backend=EngineRouter.backend();
+                Guardian.end(getApplicationContext(),ticket);
+                if(passed)Guardian.recovered(getApplicationContext());
 
                 runOnUiThread(() -> {
 
@@ -1930,6 +1932,7 @@ public class MainActivity extends Activity {
                 });
 
             } catch(Exception | LinkageError e) {
+                Guardian.end(getApplicationContext(),ticket);
 
                 runOnUiThread(() -> {
 
@@ -1959,6 +1962,7 @@ public class MainActivity extends Activity {
     private void submit() {
         String value=input.getText().toString().trim();
         if(value.isEmpty()||busy||(listen!=null && listen.active()))return;
+        if(value.length()>16000){Toast.makeText(this,"Message too long; split it into smaller requests.",Toast.LENGTH_LONG).show();return;}
 
         if (!engineReady
             && Intelligence.answer(this, value) == null) {
@@ -2027,8 +2031,12 @@ public class MainActivity extends Activity {
             return;
         }
 
+        watchdog("AI response");
         worker.execute(() -> {
+            long ticket=0;
             try {
+                ticket=Guardian.begin(getApplicationContext(),"AI response");
+                if(Guardian.lowMemory(getApplicationContext()))throw new IOException("Android reports low memory; close other apps and retry");
                 String answer =
                     EngineRouter.respond(
                         getApplicationContext(), history, value, partial -> {
@@ -2047,6 +2055,7 @@ public class MainActivity extends Activity {
                     );
                 }
 
+                Guardian.end(getApplicationContext(),ticket);
                 double seconds=
                     (SystemClock.elapsedRealtime()-start)
                     /1000.0;
@@ -2078,6 +2087,7 @@ public class MainActivity extends Activity {
                 });
 
             } catch(Exception | LinkageError e) {
+                Guardian.end(getApplicationContext(),ticket);
                 runOnUiThread(() -> {
                     if(isDestroyed())return;
 
@@ -2098,6 +2108,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishRequest() {
+        requestEpoch++;
         if(orb!=null) orb.thinking(false);
         busy=false;
         GlassMotion.inference(false);
@@ -2115,6 +2126,7 @@ public class MainActivity extends Activity {
         if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();
         if(writing!=null){writing.cancel();writing=null;}
+        writingHandler.removeCallbacksAndMessages(null);
         worker.shutdown();
         super.onDestroy();
     }

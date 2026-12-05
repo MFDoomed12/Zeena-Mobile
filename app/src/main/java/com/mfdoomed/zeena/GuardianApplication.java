@@ -11,6 +11,7 @@ public final class GuardianApplication
     public void onCreate() {
 
         super.onCreate();
+        Guardian.initialise(this);
 
         Thread.UncaughtExceptionHandler previous =
             Thread.getDefaultUncaughtExceptionHandler();
@@ -18,25 +19,7 @@ public final class GuardianApplication
         Thread.setDefaultUncaughtExceptionHandler(
             (thread,error) -> {
 
-                try {
-
-                    File file = new File(
-                        getFilesDir(),
-                        "guardian_crash.txt");
-
-                    try(PrintWriter writer =
-                        new PrintWriter(file)) {
-
-                        writer.println(
-                            "ZEENA GUARDIAN RECOVERY");
-
-                        writer.println(
-                            "Thread: "+thread.getName());
-
-                        error.printStackTrace(writer);
-                    }
-
-                } catch(Exception ignored) {}
+                try { Guardian.crash(this,error); } catch(Throwable ignored) {}
 
                 if(previous != null) {
                     previous.uncaughtException(

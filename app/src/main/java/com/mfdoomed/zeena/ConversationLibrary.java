@@ -19,11 +19,19 @@ public final class ConversationLibrary {
         );
 
         try {
-            chats = new JSONObject(
-                prefs.getString("chats","{}")
-            );
+            chats = new JSONObject(prefs.getString("chats","{}"));
+            java.util.Iterator<String> keys=chats.keys();
+            while(keys.hasNext()){
+                JSONObject item=chats.optJSONObject(keys.next());
+                if(item==null || item.optJSONArray("history")==null)throw new JSONException("Invalid conversation record");
+                JSONArray messages=item.optJSONArray("history");
+                for(int i=0;i<messages.length();i++){
+                    JSONObject m=messages.optJSONObject(i);
+                    if(m==null || !(m.opt("content") instanceof String) || !("user".equals(m.optString("role"))||"assistant".equals(m.optString("role"))))throw new JSONException("Invalid message record");
+                }
+            }
         } catch(Exception e) {
-            chats = new JSONObject();
+            throw new IllegalStateException("Conversation store requires recovery; original data retained",e);
         }
 
         active = prefs.getString("active","");
@@ -39,7 +47,7 @@ public final class ConversationLibrary {
                     ).getString("history","[]")
                 );
             } catch(Exception e) {
-                legacy = new JSONArray();
+                throw new IllegalStateException("Legacy conversation data requires recovery; original data retained",e);
             }
 
             create();

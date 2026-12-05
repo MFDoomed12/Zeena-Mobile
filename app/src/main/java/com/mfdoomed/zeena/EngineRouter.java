@@ -35,6 +35,7 @@ public final class EngineRouter {
     public static synchronized void importModel(
         Context c, Uri uri, String target, ModelManager.Progress progress
     ) throws Exception {
+        if(!target.equals("gemma")&&!target.equals("qwen"))throw new IllegalArgumentException("Unknown AI model");
         if (target.equals("gemma")) {
             GemmaModelManager.importModel(
                 c, uri, progress::update
@@ -49,9 +50,7 @@ public final class EngineRouter {
         try {
             GemmaEngine.unload();
         } finally {
-            if (NativeEngine.isReady()) {
-                StandaloneEngine.stop();
-            }
+            try { if (NativeEngine.isReady()) StandaloneEngine.stop(); } catch(LinkageError ignored) { /* Qwen unavailable; Gemma can still run. */ }
         }
     }
 
@@ -84,6 +83,10 @@ public final class EngineRouter {
         }
 
         stop();
+        if(Guardian.lowMemory(c))throw new java.io.IOException("Android reports low memory; close other apps and retry");
+        if(requested.equals("gemma"))Guardian.verifyOnce(GemmaModelManager.modelFile(c),GemmaModelManager.EXPECTED_HASH,GemmaModelManager.EXPECTED_SIZE);
+        else if(requested.equals("qwen"))ModelManager.verifyInstalled(c);
+        else throw new IllegalArgumentException("Unknown AI model");
 
         if (requested.equals("gemma")) {
             GemmaEngine.load(

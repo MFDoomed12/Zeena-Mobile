@@ -145,6 +145,7 @@ public final class GemmaModelManager {
                 );
             }
 
+            Guardian.invalidate(target);
             if (!partial.renameTo(target)) {
                 throw new IOException(
                     "Cannot finalise model import"
