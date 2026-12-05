@@ -396,7 +396,7 @@ public final class AuroraView extends View {
             long delay=Math.max(16,1000/Math.max(1,fps));
 
             if(fps>=60) postInvalidateOnAnimation();
-            else postInvalidateOnAnimation(Math.max(0,delay-16));
+            else postOnAnimationDelayed(this::invalidate, Math.max(0,delay-16));
         } else if(running && appearance.motion() && fps==0 && isShown()) {
             postInvalidateDelayed(2000);
         }

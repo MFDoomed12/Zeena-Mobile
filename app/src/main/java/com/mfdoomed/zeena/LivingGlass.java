@@ -228,7 +228,7 @@ public final class LivingGlass extends View {
 
         if(animate && isShown()) {
             if(fps>=60) postInvalidateOnAnimation();
-            else postInvalidateOnAnimation(Math.max(0,1000/Math.max(1,fps)-16));
+            else postOnAnimationDelayed(this::invalidate, Math.max(0,1000/Math.max(1,fps)-16));
         } else if(running && !thinking && appearance.motion() && fps==0 && isShown()) {
             postInvalidateDelayed(2000);
         }
