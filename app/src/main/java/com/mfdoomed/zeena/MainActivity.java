@@ -121,30 +121,7 @@ public class MainActivity extends Activity {
         b.setPadding(dp(10),0,dp(10),0);
         b.setStateListAnimator(null);
 
-        b.setOnTouchListener((v,event) -> {
-
-            if(!appearance.motion()) return false;
-
-            int action=event.getActionMasked();
-
-            if(action==android.view.MotionEvent.ACTION_DOWN) {
-
-                v.animate().scaleX(0.96f)
-                    .scaleY(0.96f)
-                    .setDuration(90).start();
-
-            } else if(
-                action==android.view.MotionEvent.ACTION_UP ||
-                action==android.view.MotionEvent.ACTION_CANCEL
-            ) {
-
-                v.animate().scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(180).start();
-            }
-
-            return false;
-        });
+        GlassMotion.bind(b,appearance);
         b.setTextColor(Color.WHITE);
         b.setBackground(
             appearance.glass(dp(18),dp(1),false)
@@ -237,7 +214,7 @@ public class MainActivity extends Activity {
         op.setMargins(0,dp(2),0,dp(5));
         root.addView(orb,op);
 
-        scroll = new ScrollView(this);
+        scroll = new GlassMotion.FadeScroll(this);
         scroll.setFillViewport(true);
 
         chat = new LinearLayout(this);
@@ -276,6 +253,14 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(dp(48),dp(44)));
 
         root.addView(composer);
+        GlassMotion.material(composer,appearance,26,false);
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int a,int c,int f) {}
+            public void onTextChanged(CharSequence s,int a,int b,int c) {
+                if(c>0 && !busy) GlassMotion.pulse(composer,appearance);
+            }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
 
         settings = new CrystalSettings(
             this, appearance, this::applyAppearance
@@ -294,7 +279,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.8.2 | MFdoomed",10
+            "ZEENA MOBILE V0.8.3 | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -381,7 +366,7 @@ public class MainActivity extends Activity {
 
         String report =
             "ZEENA GUARDIAN RECOVERY\n"
-            + "V0.8.2\n\n"
+            + "V0.8.3\n\n"
             + writer.toString();
 
         try {
@@ -504,26 +489,7 @@ public class MainActivity extends Activity {
         icon.setBackground(
             appearance.glass(dp(18),dp(1),false));
 
-        icon.setOnTouchListener((v,event) -> {
-
-            if(!appearance.motion()) return false;
-
-            int action=event.getActionMasked();
-
-            if(action==android.view.MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(.94f).scaleY(.94f)
-                    .setDuration(90).start();
-
-            } else if(
-                action==android.view.MotionEvent.ACTION_UP ||
-                action==android.view.MotionEvent.ACTION_CANCEL
-            ) {
-                v.animate().scaleX(1f).scaleY(1f)
-                    .setDuration(180).start();
-            }
-
-            return false;
-        });
+        GlassMotion.bind(icon,appearance);
 
         return icon;
     }
@@ -789,28 +755,9 @@ public class MainActivity extends Activity {
 
         focusMode=next;
 
-        int visibility=next?View.GONE:View.VISIBLE;
-
-        View[] items={
-            menuButton,settingsButton,status,footer
-        };
-
-        for(View item:items) {
-
-            item.animate().cancel();
-            item.setAlpha(1f);
-            item.setVisibility(visibility);
-
-            if(!next && appearance.motion()) {
-                item.setAlpha(0f);
-                item.animate().alpha(1f)
-                    .setDuration(200).start();
-            }
-        }
-
-        orb.setVisibility(
-            next || settingsOpen
-                ?View.GONE:View.VISIBLE);
+        View[] items={menuButton,settingsButton,status,footer};
+        for(View item:items) GlassMotion.visibility(item,!next,appearance);
+        GlassMotion.visibility(orb,!next && !settingsOpen,appearance);
 
         updateSafeArea();
         updateGraphics();
@@ -937,7 +884,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.8.2",10);
+            "MFDOOMED  ·  V0.8.3",10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1047,6 +994,9 @@ public class MainActivity extends Activity {
         p.gravity=user?Gravity.END:Gravity.START;
         p.setMargins(0,dp(5),0,dp(5));
         chat.addView(t,p);
+        GlassMotion.material(t,appearance,20,user);
+        GlassMotion.bind(t,appearance);
+        if(busy && root.isShown()) GlassMotion.enter(t,appearance);
 
         followResponse();
 
@@ -1144,9 +1094,7 @@ public class MainActivity extends Activity {
             appearance.glass(dp(18),dp(1),false)
         );
 
-        composer.setBackground(
-            appearance.glass(dp(26),dp(1),false)
-        );
+        GlassMotion.material(composer,appearance,26,false);
 
         send.setBackground(
             appearance.glass(dp(24),dp(1),true)
@@ -1157,18 +1105,14 @@ public class MainActivity extends Activity {
         for(int i=0;i<chat.getChildCount();i++) {
             View child=chat.getChildAt(i);
 
-            child.setBackground(
-                appearance.glass(
-                    dp(20),dp(1),
-                    "user".equals(child.getTag())
-                )
-            );
+            GlassMotion.material(child,appearance,20,
+                "user".equals(child.getTag()));
         }
 
 
         if(breathing != null) breathing.cancel();
 
-        orb.setAlpha(1f);
+        if(!focusMode) orb.setAlpha(1f);
         orb.setScaleX(1f);
         orb.setScaleY(1f);
         updateGraphics();
@@ -1415,7 +1359,7 @@ public class MainActivity extends Activity {
             preferences,preferenceParams);
 
         TextView version = text(
-            "ZEENA MOBILE V0.8.2",11);
+            "ZEENA MOBILE V0.8.3",11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -1922,6 +1866,7 @@ public class MainActivity extends Activity {
 
         followStream=true;
         reply.setTextIsSelectable(false);
+        final boolean[] firstChunk={true};
 
         reply.setWidth((int)(
             getResources().getDisplayMetrics().widthPixels
@@ -1940,6 +1885,7 @@ public class MainActivity extends Activity {
 
         if(nativeAnswer != null) {
             renderer.render(reply, nativeAnswer);
+            GlassMotion.enter(reply,appearance);
             reply.setTextIsSelectable(true);
 
             try {
@@ -1977,6 +1923,11 @@ public class MainActivity extends Activity {
                             reply.setText(
                                     ResponseRenderer.prepare(partial)
                                 );
+                            if(firstChunk[0]) {
+                                firstChunk[0]=false;
+                                GlassMotion.enter(reply,appearance);
+                            }
+                            GlassMotion.shimmer(reply,appearance);
                             followResponse();
                         });
                     }
