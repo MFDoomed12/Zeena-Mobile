@@ -2,7 +2,7 @@
 
     
 
-    <application
+    <application android:name=".GuardianApplication"
         android:label="Zeena"
         android:icon="@drawable/zeena_icon"
         android:theme="@style/ZeenaTheme"

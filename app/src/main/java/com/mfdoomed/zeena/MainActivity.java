@@ -155,6 +155,15 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+
+        try {
+            initialiseZeena(state);
+        } catch (Exception | LinkageError error) {
+            showGuardianRecovery(error);
+        }
+    }
+
+    private void initialiseZeena(Bundle state) {
         appearance = new Appearance(this);
         renderer = new ResponseRenderer(this);
         configureWindow();
@@ -363,6 +372,125 @@ public class MainActivity extends Activity {
         checkEngine();
     }
 
+
+
+    private void showGuardianRecovery(Throwable error) {
+
+        StringWriter writer = new StringWriter();
+        error.printStackTrace(new PrintWriter(writer));
+
+        String report =
+            "ZEENA GUARDIAN RECOVERY\n"
+            + "V0.8 Alpha 5.1\n\n"
+            + writer.toString();
+
+        try {
+            File file = new File(
+                getFilesDir(),"guardian_crash.txt");
+
+            try(FileOutputStream out =
+                new FileOutputStream(file)) {
+
+                out.write(report.getBytes(
+                    StandardCharsets.UTF_8));
+            }
+
+        } catch(Exception ignored) {}
+
+        if(aurora != null) {
+            aurora.state(false,false,false,false);
+        }
+
+        if(orb != null) orb.running(false);
+
+        if(awakeningOrb != null)
+            awakeningOrb.running(false);
+
+        getWindow().setStatusBarColor(
+            Color.rgb(10,11,13));
+
+        getWindow().setNavigationBarColor(
+            Color.rgb(10,11,13));
+
+        if(android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(true);
+        }
+
+        getWindow().getDecorView()
+            .setSystemUiVisibility(0);
+
+        LinearLayout recovery =
+            new LinearLayout(this);
+
+        recovery.setOrientation(
+            LinearLayout.VERTICAL);
+
+        recovery.setPadding(
+            dp(20),dp(24),dp(20),dp(20));
+
+        recovery.setBackgroundColor(
+            Color.rgb(10,11,13));
+
+        TextView heading = new TextView(this);
+
+        heading.setText("Zeena Guardian");
+        heading.setTextSize(26);
+        heading.setTextColor(Color.WHITE);
+
+        recovery.addView(heading);
+
+        TextView message = new TextView(this);
+
+        message.setText(
+            "Startup encountered an error.\n"
+            + "Please copy the diagnostic report.");
+
+        message.setTextSize(15);
+        message.setTextColor(Color.LTGRAY);
+        message.setPadding(0,dp(16),0,dp(16));
+
+        recovery.addView(message);
+
+        Button copy = new Button(this);
+        copy.setText("Copy diagnostic report");
+
+        copy.setOnClickListener(v -> {
+
+            android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager)
+                getSystemService(CLIPBOARD_SERVICE);
+
+            clipboard.setPrimaryClip(
+                android.content.ClipData.newPlainText(
+                    "Zeena diagnostic",report));
+
+            Toast.makeText(this,
+                "Diagnostic copied",
+                Toast.LENGTH_SHORT).show();
+        });
+
+        recovery.addView(copy);
+
+        ScrollView reportScroll =
+            new ScrollView(this);
+
+        TextView details = new TextView(this);
+
+        details.setText(report);
+        details.setTextSize(12);
+        details.setTextColor(Color.WHITE);
+        details.setTextIsSelectable(true);
+
+        details.setTypeface(
+            Typeface.MONOSPACE);
+
+        reportScroll.addView(details);
+
+        recovery.addView(reportScroll,
+            new LinearLayout.LayoutParams(-1,0,1));
+
+        setContentView(recovery);
+    }
 
     private CrystalIcon iconButton(
         String symbol,String description

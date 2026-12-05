@@ -39,8 +39,8 @@ android {
                 arguments '-DANDROID_STL=c++_shared'
             }
         }
-        versionCode 15
-        versionName '0.8-alpha5'
+        versionCode 16
+        versionName '0.8-alpha5.1'
     }
 
     signingConfigs {
