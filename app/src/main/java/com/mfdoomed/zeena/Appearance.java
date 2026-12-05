@@ -147,6 +147,14 @@ public final class Appearance {
     public void natureOpacity(int v) { prefs.edit().putInt("eden_opacity",v).apply(); }
     public boolean natureStartup() { return prefs.getBoolean("eden_startup",true); }
     public void natureStartup(boolean v) { prefs.edit().putBoolean("eden_startup",v).apply(); }
+    public int outlineOpacity(){return prefs.getInt("outline_opacity",15);}
+    public void outlineOpacity(int v){prefs.edit().putInt("outline_opacity",v).apply();}
+    public int outlineGlow(){return prefs.getInt("outline_glow",40);}
+    public void outlineGlow(int v){prefs.edit().putInt("outline_glow",v).apply();}
+    public int outlinePosition(){return prefs.getInt("outline_position",2);}
+    public void outlinePosition(int v){prefs.edit().putInt("outline_position",v).apply();}
+    public boolean outlineBreathing(){return prefs.getBoolean("outline_breathing",true);}
+    public void outlineBreathing(boolean v){prefs.edit().putBoolean("outline_breathing",v).apply();}
     public int demon() { return selected(); }
     public void demon(int v) { select(Math.max(0,Math.min(7,v))); collection(3); }
     public String edition() { return collection()==3?"DEMON SLAYER EDITION":collection()==1?"NATURE EDITION":"PERSONAL INTELLIGENCE"; }

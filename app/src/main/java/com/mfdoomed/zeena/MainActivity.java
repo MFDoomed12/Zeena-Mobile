@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         );
 
         footer = text(
-            "ZEENA MOBILE V0.9.3 | MFdoomed",10
+            "ZEENA MOBILE V"+installedVersion()+" | MFdoomed",10
         );
         footer.setGravity(Gravity.CENTER);
         footer.setTextColor(appearance.muted());
@@ -885,7 +885,7 @@ public class MainActivity extends Activity {
                 -1,-2,Gravity.CENTER));
 
         TextView version=text(
-            "MFDOOMED  ·  V0.9.3",10);
+            "MFDOOMED  ·  V"+installedVersion(),10);
 
         version.setGravity(Gravity.CENTER);
         version.setTextColor(appearance.muted());
@@ -1360,7 +1360,7 @@ public class MainActivity extends Activity {
             preferences,preferenceParams);
 
         TextView version = text(
-            "ZEENA MOBILE V0.9.3",11);
+            "ZEENA MOBILE V"+installedVersion(),11);
 
         version.setTextColor(appearance.muted());
         version.setGravity(Gravity.CENTER);
@@ -1645,6 +1645,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int outlineTarget=0;
+    public void pickOutline(){
+        outlineTarget=appearance.demon();
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/png");intent.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(intent,602);}catch(Exception e){android.widget.Toast.makeText(this,"File picker unavailable",0).show();}
+    }
+    private String installedVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
     @Override
     protected void onActivityResult(
         int requestCode, int resultCode, Intent data
@@ -1653,6 +1660,12 @@ public class MainActivity extends Activity {
             requestCode, resultCode, data
         );
 
+        if(requestCode==602){
+            if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
+                final Uri chosen=data.getData(); final int target=outlineTarget;
+                new Thread(()->{try{HashiraOutline.importPng(this,chosen,target);runOnUiThread(()->{if(!isDestroyed()){aurora.invalidate();android.widget.Toast.makeText(this,"Outline imported",0).show();}});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Outline import failed: "+e.getMessage(),1).show());}}).start();
+            }return;
+        }
         if (requestCode != PICK_MODEL
             || resultCode != RESULT_OK
             || data == null

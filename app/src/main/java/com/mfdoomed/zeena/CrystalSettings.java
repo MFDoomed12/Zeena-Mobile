@@ -292,6 +292,13 @@ public final class CrystalSettings
         }
         if(appearance.collection()==3){
             slider("Effect opacity",100,appearance.natureOpacity(),appearance::natureOpacity);
+            addView(label("Character outline",18));
+            tile("Import transparent outline PNG · "+Nichirin.SHORT[appearance.demon()],()->((MainActivity)getContext()).pickOutline());
+            tile("Remove current outline",()->{HashiraOutline.file(getContext(),appearance.demon()).delete();refresh.run();rebuild();});
+            slider("Outline opacity",100,appearance.outlineOpacity(),appearance::outlineOpacity);
+            slider("Outline glow",100,appearance.outlineGlow(),appearance::outlineGlow);
+            tile("Position · "+new String[]{"Left","Centre","Right"}[appearance.outlinePosition()],()->new android.app.AlertDialog.Builder(getContext()).setTitle("Outline position").setSingleChoiceItems(new String[]{"Left","Centre","Right"},appearance.outlinePosition(),(d,i)->{appearance.outlinePosition(i);d.dismiss();refresh.run();rebuild();}).show());
+            Switch breathe=new Switch(getContext());breathe.setText("Breathing glow");breathe.setTextColor(Color.WHITE);breathe.setChecked(appearance.outlineBreathing());breathe.setOnCheckedChangeListener((v,on)->{appearance.outlineBreathing(on);refresh.run();});addView(breathe);
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }
     }

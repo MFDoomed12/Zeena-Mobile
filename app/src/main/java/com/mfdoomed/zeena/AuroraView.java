@@ -29,6 +29,7 @@ public final class AuroraView extends View {
     private final RectF bitmapBounds=new RectF();
     private double frozenTime=0;
 
+    private final HashiraOutline outline=new HashiraOutline();
     private final Eden eden=new Eden();
     private final Nichirin nichirin=new Nichirin();
     private Shader light;
@@ -263,6 +264,7 @@ public final class AuroraView extends View {
         if(startup && !appearance.natureStartup()) collection=0;
         int variant=appearance.natureVariant();
         if(collection==3) {
+            outline.draw(canvas,getContext(),appearance,w,h,t,focus||busy);
             int n=Math.min(count,startup?24:16);
             for(int i=0;i<n;i++){
                 double angle=phase[i]+t*.4*speed[i];
