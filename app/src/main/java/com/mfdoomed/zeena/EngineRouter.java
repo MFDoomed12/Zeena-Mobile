@@ -9,6 +9,7 @@ public final class EngineRouter {
 
     private static volatile String active = "";
     private static long lastSwitch=0;
+    private static String lastPersonality="";
 
     private static final class SafetyCancellation
             extends java.io.IOException {
@@ -202,12 +203,14 @@ public final class EngineRouter {
             );
         }
 
+        String profile = Personality.selected(c);
+        boolean changed = !profile.equals(lastPersonality);
         StringBuilder prompt = new StringBuilder();
 
         prompt.append(
             "You are Zeena, a helpful "
             + "personal AI assistant developed by MFdoomed. "
-            + Personality.instructions(c) + "Speak naturally. "
+            + Personality.instructions(profile) + "Speak naturally. "
             + "Use contractions and conversational language. "
             + "Avoid robotic greetings and repetitive explanations. "
             + "Never prefix your response with Zeena or Assistant. "
@@ -234,6 +237,8 @@ public final class EngineRouter {
             if (!role.equals("user")
                 && !role.equals("assistant")) continue;
 
+            // Old assistant prose is not a style example for the current profile.
+            if (role.equals("assistant") && (changed || !profile.equals(item.optString("personality")))) continue;
             String content = item.optString("content");
 
             if (content.length() > 1200) {
@@ -247,9 +252,15 @@ public final class EngineRouter {
 
         prompt.append("Current user request: ")
             .append(question);
+        prompt.append("\n\nRespond to the current request in the selected style: ")
+            .append(Personality.instructions(profile))
+            .append("Keep facts accurate. Do not imitate earlier assistant wording. Answer the request directly.");
+        android.util.Log.i("ZeenaIdentity", "Gemma profile="+profile+" changed="+changed+" promptChars="+prompt.length());
 
-        return GemmaEngine.generateStreaming(
+        String result = GemmaEngine.generateStreaming(
             prompt.toString(), update
         );
+        lastPersonality=profile;
+        return result;
     }
 }

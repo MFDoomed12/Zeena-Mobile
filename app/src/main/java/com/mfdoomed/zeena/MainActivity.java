@@ -2241,6 +2241,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        final String responsePersonality=Personality.selected(this);
         watchdog("AI response");
         worker.execute(() -> {
             long ticket=0;
@@ -2283,7 +2284,7 @@ public class MainActivity extends Activity {
 
                         history.put(new JSONObject()
                             .put("role","assistant")
-                            .put("content",answer));
+                            .put("content",answer).put("personality",responsePersonality));
 
                         saveMemory();
                     } catch(Exception ignored) {}
