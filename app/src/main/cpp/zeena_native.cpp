@@ -4,11 +4,46 @@
 #include <vector>
 #include <algorithm>
 #include <mutex>
+#include <atomic>
 #include <memory>
 #include <stdexcept>
 #include <climits>
 
 static std::mutex engine_mutex;
+
+static std::atomic<bool> cancellation_requested{false};
+
+static bool guardian_abort(void *) {
+    return cancellation_requested.load();
+}
+
+static bool guardian_progress(float, void *) {
+    return !cancellation_requested.load();
+}
+
+static void guardian_check() {
+    if(cancellation_requested.load()) {
+        throw std::runtime_error(
+            "SNT-104: Inference cancelled by Guardian");
+    }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_mfdoomed_zeena_NativeEngine_requestCancellation(
+    JNIEnv *, jclass
+) {
+    cancellation_requested.store(true);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_mfdoomed_zeena_NativeEngine_resetCancellation(
+    JNIEnv *, jclass
+) {
+    cancellation_requested.store(false);
+}
+
 static llama_model *model = nullptr;
 static llama_context *context = nullptr;
 static bool backend_ready = false;
@@ -103,12 +138,17 @@ Java_com_mfdoomed_zeena_NativeEngine_loadNative(
 
         auto mp = llama_model_default_params();
         mp.n_gpu_layers = 0;
+        mp.progress_callback = guardian_progress;
+        mp.progress_callback_user_data = nullptr;
+
+        guardian_check();
 
         model = llama_model_load_from_file(
             filename.c_str(), mp
         );
 
         if (!model) {
+            guardian_check();
             throw std::runtime_error("GGUF model loading failed");
         }
 
@@ -121,6 +161,8 @@ Java_com_mfdoomed_zeena_NativeEngine_loadNative(
         cp.n_threads_batch = 6;
         cp.n_seq_max = 1;
         cp.no_perf = false;
+        cp.abort_callback = guardian_abort;
+        cp.abort_callback_data = nullptr;
 
         context = llama_init_from_model(model, cp);
 
@@ -167,11 +209,15 @@ static void process_tokens(
         }
     }
 
+    guardian_check();
+
     int result = llama_process(
         context,
         LLAMA_PROCESS_TYPE_DECODE,
         batch
     );
+
+    guardian_check();
 
     if (result != 0) {
         throw std::runtime_error(
@@ -293,6 +339,7 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
         }
 
         while (position < count) {
+            guardian_check();
             int size = std::min(
                 batch_size, count - position
             );
@@ -311,6 +358,7 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
         std::string answer;
 
         for (int i = 0; i < limit; ++i) {
+            guardian_check();
             llama_token token = llama_sampler_sample(
                 sampler.get(), context, -1
             );
@@ -351,6 +399,7 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
             }
         }
 
+        guardian_check();
         return write_bytes(env, answer);
 
     } catch (const std::exception &e) {

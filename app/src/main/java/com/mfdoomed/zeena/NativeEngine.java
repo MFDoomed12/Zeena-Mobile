@@ -46,4 +46,9 @@ public final class NativeEngine {
             result, StandardCharsets.UTF_8
         ).trim();
     }
+
+    public static native void requestCancellation();
+
+    public static native void resetCancellation();
+
 }

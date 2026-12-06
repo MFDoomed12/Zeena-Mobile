@@ -10,6 +10,67 @@ public final class EngineRouter {
     private static volatile String active = "";
     private static long lastSwitch=0;
 
+    private static final class SafetyCancellation
+            extends java.io.IOException {
+
+        SafetyCancellation(String message, Throwable cause) {
+            super(message,cause);
+        }
+    }
+
+    private interface ProtectedOperation<T> {
+        T run() throws Exception;
+    }
+
+    private static <T> T protectQwen(
+            Context c, ProtectedOperation<T> operation)
+            throws Exception {
+
+        Guardian.checkDevice(c);
+        NativeEngine.resetCancellation();
+
+        GuardianLive live = new GuardianLive(
+            c,120000L,NativeEngine::requestCancellation);
+
+        try {
+            T result;
+
+            try {
+                result=operation.run();
+            } catch(Exception | LinkageError error) {
+                live.close();
+
+                if(live.cancelled()) {
+                    try {
+                        live.check();
+                    } catch(java.io.IOException safety) {
+                        throw new SafetyCancellation(
+                            safety.getMessage(),error);
+                    }
+                }
+
+                throw error;
+            }
+
+            live.close();
+
+            try {
+                live.check();
+                Guardian.checkDevice(c);
+            } catch(java.io.IOException safety) {
+                throw new SafetyCancellation(
+                    safety.getMessage(),safety);
+            }
+
+            return result;
+
+        } finally {
+            live.close();
+            NativeEngine.resetCancellation();
+        }
+    }
+
+
     public static String selected(Context c) {
         return c.getSharedPreferences(
             "zeena_engine", Context.MODE_PRIVATE
@@ -57,10 +118,14 @@ public final class EngineRouter {
     public static synchronized void start(Context c)
         throws Exception {
 
+        Guardian.checkDevice(c);
         String requested = selected(c);
         if(requested.equals("auto")) {
             requested=available(c,active)?active:available(c,"gemma")?"gemma":"qwen";
-            try { load(c,requested); } catch(Exception | LinkageError e) {
+            try { load(c,requested); }
+            catch(Exception | LinkageError e) {
+                if(e instanceof SafetyCancellation) throw e;
+                Guardian.checkDevice(c);
                 String other=requested.equals("gemma")?"qwen":"gemma";
                 if(!available(c,other)) throw e;
                 load(c,other);
@@ -83,7 +148,7 @@ public final class EngineRouter {
         }
 
         stop();
-        if(Guardian.lowMemory(c))throw new java.io.IOException("Android reports low memory; close other apps and retry");
+        Guardian.checkDevice(c);
         if(requested.equals("gemma"))Guardian.verifyOnce(GemmaModelManager.modelFile(c),GemmaModelManager.EXPECTED_HASH,GemmaModelManager.EXPECTED_SIZE);
         else if(requested.equals("qwen"))ModelManager.verifyInstalled(c);
         else throw new IllegalArgumentException("Unknown AI model");
@@ -94,7 +159,10 @@ public final class EngineRouter {
                     .getAbsolutePath()
             );
         } else {
-            StandaloneEngine.start(c);
+            protectQwen(c,()->{
+                StandaloneEngine.start(c);
+                return null;
+            });
         }
 
         active = requested;
@@ -128,7 +196,8 @@ public final class EngineRouter {
         Context c, JSONArray history, String question,
         java.util.function.Consumer<String> update
     ) throws Exception {
-        if(!selected(c).equals("auto")) return generate(history,question,update);
+        Guardian.checkDevice(c);
+        if(!selected(c).equals("auto")) return generate(c,history,question,update);
         String q=question.toLowerCase(java.util.Locale.ROOT);
         boolean technical=q.matches("(?s).*\\b(debug|python|java|kotlin|javascript|sql|algorithm|equation|code|programming)\\b.*");
         boolean creative=q.matches("(?s).*\\b(story|poem|creative|roleplay|explain|summarise|summarize)\\b.*");
@@ -138,21 +207,22 @@ public final class EngineRouter {
         final boolean[] emitted={false};
         try {
             load(c,target);
-            return generate(history,question,p->{emitted[0]=true;update.accept(p);});
+            return generate(c,history,question,p->{emitted[0]=true;update.accept(p);});
         } catch(Exception | LinkageError e) {
             String other=target.equals("gemma")?"qwen":"gemma";
+            if(e instanceof SafetyCancellation) throw e;
+            Guardian.checkDevice(c);
             if(emitted[0] || !available(c,other)) throw e;
             load(c,other);
-            return generate(history,question,update);
+            return generate(c,history,question,update);
         }
     }
 
-    private static String generate(JSONArray history,String question,java.util.function.Consumer<String> update) throws Exception {
+    private static String generate(Context c,JSONArray history,String question,java.util.function.Consumer<String> update) throws Exception {
 
         if (active.equals("qwen")) {
-            return StandaloneEngine.respond(
-                history, question
-            );
+            return protectQwen(c,()->
+                StandaloneEngine.respond(history,question));
         }
 
         if (!active.equals("gemma")) {

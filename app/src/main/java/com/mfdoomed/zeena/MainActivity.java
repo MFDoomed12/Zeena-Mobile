@@ -367,7 +367,12 @@ public class MainActivity extends Activity {
         stage.addView(root,
             new FrameLayout.LayoutParams(-1,-1));
 
-        library = new ConversationLibrary(this);
+        try {
+            library = new ConversationLibrary(this);
+        } catch (RuntimeException error) {
+            showSecureRecovery();
+            return;
+        }
 
         
         root.setFocusableInTouchMode(true);
@@ -1230,6 +1235,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         foreground=false;
+
+        if(recoveryScreen) {
+            if(listen!=null)listen.cancel();
+            super.onPause();
+            return;
+        }
         if(provisioning)pauseProvision();
         if(transitionOverlay!=null)finishStartupTransition(transitionOverlay);
         if(listen!=null)listen.cancel();
@@ -1242,6 +1253,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         foreground=true;
+
+        if(recoveryScreen) {
+            super.onResume();
+            return;
+        }
+
         updateGraphics();
         super.onResume();
         if(!recoveryScreen && appearance != null && orb != null) {
@@ -1250,8 +1267,29 @@ public class MainActivity extends Activity {
     }
 
 
-    private void saveMemory() {
-        library.save(history);
+    private boolean saveMemory() {
+        try {
+            library.save(history);
+            return true;
+        } catch(RuntimeException error) {
+            showSaveWarning();
+            return false;
+        }
+    }
+
+    private void showSaveWarning() {
+        if(isDestroyed() || isFinishing()) return;
+
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Conversation not saved")
+            .setMessage(
+                "Zeena could not securely save this conversation. "
+                + "Keep the app open and retry. "
+                + "Your latest messages may only exist in memory. "
+                + "Error code: SNT-202")
+            .setPositiveButton("Retry",(dialog,which)->saveMemory())
+            .setNegativeButton("Close warning",null)
+            .show();
     }
 
     private void restoreMemory() {
@@ -1301,7 +1339,7 @@ public class MainActivity extends Activity {
     private void newConversation() {
         if(busy) return;
 
-        saveMemory();
+        if(!saveMemory()) return;
         library.create();
         showConversation();
         closeNavigation();
@@ -1615,7 +1653,7 @@ public class MainActivity extends Activity {
 
                 if(busy) return;
 
-                saveMemory();
+                if(!saveMemory()) return;
                 library.open(id);
                 showConversation();
                 closeNavigation();
@@ -2249,4 +2287,108 @@ public class MainActivity extends Activity {
         worker.shutdown();
         super.onDestroy();
     }
+
+    private void showSecureRecovery() {
+        recoveryScreen=true;
+
+        android.widget.LinearLayout panel =
+            new android.widget.LinearLayout(this);
+
+        panel.setOrientation(
+            android.widget.LinearLayout.VERTICAL);
+        panel.setGravity(android.view.Gravity.CENTER);
+        panel.setPadding(dp(28),dp(28),dp(28),dp(28));
+        panel.setBackgroundColor(0xFF100D19);
+
+        android.widget.TextView brand =
+            new android.widget.TextView(this);
+
+        brand.setText("Zeena");
+        brand.setTextSize(44);
+        brand.setTextColor(0xFFC5A3FF);
+        brand.setGravity(android.view.Gravity.CENTER);
+        brand.setTypeface(android.graphics.Typeface.create(
+            "serif",android.graphics.Typeface.ITALIC));
+
+        panel.addView(brand);
+
+        android.widget.TextView heading =
+            new android.widget.TextView(this);
+
+        heading.setText("Project Phoenix");
+        heading.setTextSize(24);
+        heading.setTextColor(0xFFFFFFFF);
+        heading.setGravity(android.view.Gravity.CENTER);
+        heading.setPadding(0,dp(16),0,dp(12));
+
+        panel.addView(heading);
+
+        android.widget.TextView message =
+            new android.widget.TextView(this);
+
+        message.setText(
+            "Your conversation storage could not be opened.\n\n"
+            + "Zeena has stopped startup to protect your data. "
+            + "No automatic reset has been performed.\n\n"
+            + "Please retry. If the problem persists, "
+            + "consult MFdoomed.\n\n"
+            + "Error code: SNT-201");
+
+        message.setTextSize(15);
+        message.setTextColor(0xFFD6CDE5);
+        message.setGravity(android.view.Gravity.CENTER);
+        message.setPadding(0,0,0,dp(24));
+
+        panel.addView(message);
+
+        android.widget.Button retry =
+            new android.widget.Button(this);
+
+        retry.setText("Retry secure startup");
+        retry.setOnClickListener(v -> recreate());
+
+        panel.addView(retry);
+
+        android.widget.Button report =
+            new android.widget.Button(this);
+
+        report.setText("Copy recovery code");
+
+        report.setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager)
+                getSystemService(CLIPBOARD_SERVICE);
+
+            if(clipboard != null) {
+                clipboard.setPrimaryClip(
+                    android.content.ClipData.newPlainText(
+                        "Zeena Phoenix",
+                        "Zeena Mobile | SNT-201 | "
+                        + "Secure conversation storage unavailable"));
+
+                android.widget.Toast.makeText(
+                    this,"Recovery code copied",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        panel.addView(report);
+
+        android.widget.Button close =
+            new android.widget.Button(this);
+
+        close.setText("Close Zeena");
+        close.setOnClickListener(v -> finish());
+
+        panel.addView(close);
+
+        android.widget.ScrollView scroll =
+            new android.widget.ScrollView(this);
+
+        scroll.setFillViewport(true);
+        scroll.addView(panel);
+
+        setContentView(scroll);
+    }
+
 }

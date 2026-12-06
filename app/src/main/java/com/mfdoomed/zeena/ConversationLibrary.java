@@ -10,6 +10,7 @@ public final class ConversationLibrary {
 
     private final SharedPreferences prefs;
     private JSONObject chats;
+    private final SharedPreferences legacyPrefs;
     private String active;
 
     public ConversationLibrary(Context context) {
@@ -18,8 +19,20 @@ public final class ConversationLibrary {
             "zeena_library", Context.MODE_PRIVATE
         );
 
+        legacyPrefs = context.getSharedPreferences(
+            "zeena", Context.MODE_PRIVATE);
         try {
-            chats = new JSONObject(prefs.getString("chats","{}"));
+            String encrypted = prefs.getString("vault_v1", null);
+            if(encrypted == null && prefs.getBoolean("vault_migrated", false))
+                throw new IllegalStateException("Encrypted store missing");
+            if(encrypted != null) {
+                JSONObject stored = SentinelVault.decrypt(encrypted);
+                chats = stored.getJSONObject("chats");
+                active = stored.getString("active");
+            } else {
+                chats = new JSONObject(prefs.getString("chats","{}"));
+                active = prefs.getString("active","");
+            }
             java.util.Iterator<String> keys=chats.keys();
             while(keys.hasNext()){
                 JSONObject item=chats.optJSONObject(keys.next());
@@ -34,39 +47,116 @@ public final class ConversationLibrary {
             throw new IllegalStateException("Conversation store requires recovery; original data retained",e);
         }
 
-        active = prefs.getString("active","");
+        try {
+            boolean migrated = prefs.contains("vault_v1");
 
-        if(chats.length() == 0) {
+            if(chats.length() == 0) {
+                JSONArray legacy = migrated
+                    ? new JSONArray()
+                    : new JSONArray(legacyPrefs.getString("history","[]"));
 
-            JSONArray legacy;
+                active = UUID.randomUUID().toString();
 
-            try {
-                legacy = new JSONArray(
-                    context.getSharedPreferences(
-                        "zeena", Context.MODE_PRIVATE
-                    ).getString("history","[]")
-                );
-            } catch(Exception e) {
-                throw new IllegalStateException("Legacy conversation data requires recovery; original data retained",e);
+                chats.put(active, new JSONObject()
+                    .put("title","New conversation")
+                    .put("updated",System.currentTimeMillis())
+                    .put("history",legacy));
+
+                validateMessages(legacy);
+
+            } else if(!chats.has(active)) {
+                active = chats.keys().next();
             }
 
-            create();
+            boolean changed = !migrated;
 
-            if(legacy.length() > 0) {
-                save(legacy);
+            if(!migrated && legacyPrefs.contains("history")) {
+                JSONArray legacy = new JSONArray(
+                    legacyPrefs.getString("history","[]"));
+
+                validateMessages(legacy);
+
+                if(legacy.length()>0) {
+                    boolean duplicate=false;
+
+                    java.util.Iterator<String> ids=chats.keys();
+
+                    while(ids.hasNext()) {
+                        JSONObject item=chats.getJSONObject(ids.next());
+                        JSONArray existing=item.getJSONArray("history");
+
+                        if(existing.toString().equals(legacy.toString())) {
+                            duplicate=true;
+                            break;
+                        }
+                    }
+
+                    if(!duplicate) {
+                        chats.put(UUID.randomUUID().toString(),
+                            new JSONObject()
+                                .put("title","Recovered legacy conversation")
+                                .put("updated",System.currentTimeMillis())
+                                .put("history",legacy));
+
+                        changed=true;
+                    }
+                }
             }
 
-        } else if(!chats.has(active)) {
-            active = chats.keys().next();
-            persist();
+            if(changed) persist();
+
+            if(legacyPrefs.contains("history")) {
+                if(!legacyPrefs.edit().remove("history").commit())
+                    throw new IllegalStateException(
+                        "Legacy cleanup requires retry");
+            }
+
+        } catch(Exception e) {
+            throw new IllegalStateException(
+                "SNT-201: Conversation recovery required", e);
+        }
+    }
+
+    private static void validateMessages(JSONArray messages)
+            throws JSONException {
+        for(int i=0;i<messages.length();i++) {
+            JSONObject m=messages.optJSONObject(i);
+            if(m==null || !(m.opt("content") instanceof String)
+                || !("user".equals(m.optString("role"))
+                || "assistant".equals(m.optString("role"))))
+                throw new JSONException("Invalid message record");
         }
     }
 
     private void persist() {
-        prefs.edit()
-            .putString("chats",chats.toString())
-            .putString("active",active)
-            .apply();
+        try {
+            JSONObject stored = new JSONObject()
+                .put("chats", chats)
+                .put("active", active);
+
+            String encrypted = SentinelVault.encrypt(
+                stored, prefs.contains("vault_v1")
+                    || prefs.getBoolean("vault_migrated",false));
+
+            JSONObject verified = SentinelVault.decrypt(encrypted);
+
+            if(!stored.toString().equals(verified.toString()))
+                throw new IllegalStateException(
+                    "Encryption verification failed");
+
+            if(!prefs.edit()
+                .putString("vault_v1",encrypted)
+                .putBoolean("vault_migrated",true)
+                .remove("chats")
+                .remove("active")
+                .commit())
+                throw new IllegalStateException(
+                    "Encrypted storage write failed");
+
+        } catch(Exception e) {
+            throw new IllegalStateException(
+                "SNT-202: Unable to save encrypted conversations",e);
+        }
     }
 
     public String active() {

@@ -30,7 +30,9 @@ final class Guardian {
     static synchronized void end(Context c,long ticket){
         if(ticket==0||ticket!=activeTicket)return;
         activeTicket=0;
-        prefs(c).edit().remove("operation").commit();
+        if(!prefs(c).edit().remove("operation").commit()) {
+            incident="recovery journal write failed";
+        }
     }
     static synchronized void recovered(Context c){
         if(prefs(c).edit().remove("recovery").commit())incident="";
@@ -70,7 +72,7 @@ final class Guardian {
     private static final java.util.Map<String,String> verified=new java.util.HashMap<>();
     static synchronized void invalidate(File file){verified.remove(file.getAbsolutePath());}
     static synchronized void verifyOnce(File file,String expected,long size)throws IOException{
-        String key=file.getAbsolutePath(),fingerprint=file.length()+":"+file.lastModified()+":"+expected;
+        String key=file.getAbsolutePath(),fingerprint=file.length()+":"+file.lastModified()+":"+expected+":"+size;
         if(!fingerprint.equals(verified.get(key))){verify(file,expected,size);verified.put(key,fingerprint);}
     }
     static boolean lowMemory(Context c){
@@ -78,5 +80,41 @@ final class Guardian {
         if(am==null)return false;
         android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();am.getMemoryInfo(info);return info.lowMemory;
     }
+
+    static int thermalStatus(Context c) {
+        if(android.os.Build.VERSION.SDK_INT < 29) return -1;
+        android.os.PowerManager power =
+            (android.os.PowerManager)c.getSystemService(
+                Context.POWER_SERVICE);
+        return power == null ? -1 : power.getCurrentThermalStatus();
+    }
+
+    static void checkDevice(Context c) throws IOException {
+        if(lowMemory(c)) {
+            throw new IOException(
+                "SNT-101: Low memory. Close other apps and retry.");
+        }
+
+        if(thermalStatus(c) >= 3) {
+            throw new IOException(
+                "SNT-102: Device is too warm. Allow it to cool before continuing.");
+        }
+
+        android.os.BatteryManager battery =
+            (android.os.BatteryManager)c.getSystemService(
+                Context.BATTERY_SERVICE);
+
+        if(battery != null) {
+            int level = battery.getIntProperty(
+                android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+
+            if(level >= 0 && level <= 5 && !battery.isCharging()) {
+                throw new IOException(
+                    "SNT-103: Battery critically low. Connect a charger.");
+            }
+        }
+    }
+
     private Guardian(){}
+
 }
