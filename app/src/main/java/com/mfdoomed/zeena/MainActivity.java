@@ -1732,16 +1732,15 @@ public class MainActivity extends Activity {
         if (busy || (listen!=null&&listen.active())) return;
 
         String[] labels = {
-            "Automatic",
-            "Gemma 4 E2B",
-            "Qwen3 1.7B"
+            "Zeena Standard",
+            "Zeena Lite"
         };
 
         GlassMotion.dialog(this,appearance)
-            .setTitle("Zeena Intelligence")
+            .setTitle("Choose your Zeena edition")
             .setItems(labels, (dialog, which) -> {
                 EngineRouter.select(
-                    this, which == 0 ? "auto" : which == 1 ? "gemma" : "qwen"
+                    this, which == 0 ? Edition.STANDARD : Edition.LITE
                 );
 
                 engineReady = false;
@@ -1754,7 +1753,7 @@ public class MainActivity extends Activity {
                 }
             })
             .setNeutralButton(
-                "Import selected model",
+                "Advanced: import model",
                 (dialog, which) -> selectModel()
             )
             .setNegativeButton("Cancel", null)
@@ -1915,11 +1914,16 @@ public class MainActivity extends Activity {
         }
         long ram=Provision.ram(this);boolean compatible=Provision.arm()&&ram>=3*Provision.G;
         if(!compatible){startupFailure("Automatic setup requires ARM64 and at least 3 GiB usable physical RAM. This device does not meet the preliminary requirements.");return;}
-        String recommended=Provision.recommended(this);
+        String recommended=Edition.recommended(this);
         String selected=EngineRouter.selected(this);
         String pending=setupPrefs().getString("pending","");
-        String initial=!pending.isEmpty()?pending:GemmaModelManager.exists(this)&&(!ModelManager.exists(this)||!selected.equals("qwen"))?"gemma":ModelManager.exists(this)?"qwen":recommended;
-        String[] names={"Gemma 4 E2B · 2.59 GB", "Qwen3 1.7B · 1.28 GB"};
+        String initial=Edition.STANDARD.equals(pending)
+        || Edition.LITE.equals(pending)
+        ?pending:selected;
+        String[] names={
+        "Zeena Standard\nFull intelligence · 2.59 GB",
+        "Zeena Lite\nLightweight intelligence · 1.28 GB"
+    };
         final int[] choice={initial.equals("gemma")?0:1};
         awakeningCentre.setVisibility(View.GONE);
         setupPanel=new ScrollView(this);setupPanel.setFillViewport(true);setupPanel.setClipToPadding(false);
@@ -1931,10 +1935,10 @@ public class MainActivity extends Activity {
         TextView introduction=text("Your personal intelligence. Your device. Your privacy.",14);introduction.setGravity(Gravity.CENTER);introduction.setTextColor(appearance.muted());introduction.setPadding(0,0,0,dp(20));form.addView(introduction);
         LinearLayout glass=new LinearLayout(this);glass.setOrientation(1);glass.setPadding(dp(16),dp(16),dp(16),dp(16));GlassMotion.material(glass,appearance,26,false);
         form.addView(glass,new LinearLayout.LayoutParams(-1,-2));
-        TextView compatibility=text(String.format(java.util.Locale.UK,"Device check · ARM64\n%.1f GiB physical RAM · %.1f GiB free storage",ram/(double)Provision.G,getFilesDir().getUsableSpace()/(double)Provision.G),14);compatibility.append("\nRecommended profile: "+Provision.profile(this));
+        TextView compatibility=text(String.format(java.util.Locale.UK,"Device check · ARM64\n%.1f GiB physical RAM · %.1f GiB free storage",ram/(double)Provision.G,getFilesDir().getUsableSpace()/(double)Provision.G),14);compatibility.append("\nRecommended edition: "+Edition.name(recommended));
     compatibility.setTextColor(appearance.controlAccent());
     glass.addView(compatibility);
-        TextView modelHeading=text("Choose your intelligence",18);modelHeading.setPadding(0,dp(18),0,dp(8));glass.addView(modelHeading);
+        TextView modelHeading=text("Choose your Zeena edition",18);modelHeading.setPadding(0,dp(18),0,dp(8));glass.addView(modelHeading);
         RadioGroup group=new RadioGroup(this);for(int i=0;i<2;i++){RadioButton radio=new RadioButton(this);radio.setId(700+i);radio.setText(names[i]+((i==0&&recommended.equals("gemma"))||(i==1&&recommended.equals("qwen"))?"\nRecommended for this device":""));radio.setTextColor(Color.WHITE);radio.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));radio.setMinHeight(dp(54));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));}group.check(700+choice[0]);glass.addView(group);
         CheckBox voice=new CheckBox(this);voice.setText("Offline voice recognition · 32 MB");voice.setTextColor(Color.WHITE);voice.setChecked(setupPrefs().getBoolean("voice",true));voice.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));glass.addView(voice);
         TextView estimate=text("",13);estimate.setTextColor(appearance.muted());estimate.setPadding(0,dp(10),0,dp(10));glass.addView(estimate);
@@ -1944,8 +1948,11 @@ public class MainActivity extends Activity {
         Runnable refreshEstimate=()->{
             Provision.Spec model=Provision.language(this,choice[0]==0?"gemma":"qwen");long remaining=Provision.remaining(model)+(voice.isChecked()?Provision.remaining(Provision.speech(this)):0);
             boolean space=remaining==0||getFilesDir().getUsableSpace()>=remaining+536870912L;
-            estimate.setText(String.format(java.util.Locale.UK,"Estimated remaining download: %.2f GB%s%s",remaining/1000000000.0,choice[0]==0&&ram<7*Provision.G?"\nGemma may be too demanding for this device.":"",space?"":"\nFree more internal storage before installing."));
-            install.setEnabled(space);install.setAlpha(space?1f:.55f);
+            estimate.setText(String.format(java.util.Locale.UK,"Estimated remaining download: %.2f GB%s%s",remaining/1000000000.0,choice[0]==0&&ram<7*Provision.G?"\nZeena Standard may be too demanding for this device. Lite is recommended.":"",space?"":"\nFree more internal storage before installing."));
+            install.setText("Install "+Edition.name(
+        choice[0]==0?Edition.STANDARD:Edition.LITE));
+        install.setEnabled(space);
+        install.setAlpha(space?1f:.55f);
         };
         group.setOnCheckedChangeListener((g,id)->{if(id==700||id==701){choice[0]=id-700;refreshEstimate.run();}});voice.setOnCheckedChangeListener((v,checked)->refreshEstimate.run());refreshEstimate.run();
         install.setOnClickListener(v->startProvision(choice[0]==0?"gemma":"qwen",voice.isChecked()));later.setOnClickListener(v->deferProvision());
@@ -2069,7 +2076,7 @@ public class MainActivity extends Activity {
                         "Running intelligence self-test...");
                 });
 
-                String test=EngineRouter.selfTest();
+                String test=EngineRouter.selfTest(getApplicationContext());
 
                 boolean passed=test!=null &&
                     test.trim().equalsIgnoreCase(
@@ -2163,6 +2170,7 @@ public class MainActivity extends Activity {
 
         busy=true;
         GlassMotion.inference(true);
+        if(aurora!=null)aurora.responding(false);
         send.setEnabled(false);
         reconnect.setEnabled(false);
         clear.setEnabled(false);
@@ -2216,6 +2224,7 @@ public class MainActivity extends Activity {
                 "Native answer | %.3fs",seconds
             ));
 
+            if(aurora!=null)aurora.responding(true);
             writer.finish(nativeAnswer,this::finishRequest);
             return;
         }
@@ -2232,7 +2241,8 @@ public class MainActivity extends Activity {
                         firstToken.compareAndSet(0,SystemClock.elapsedRealtime());
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
-                            writer.offer(partial);
+                            if(aurora!=null)aurora.responding(true);
+                    writer.offer(partial);
                         });
                     }
                     );
@@ -2272,6 +2282,7 @@ public class MainActivity extends Activity {
                         firstToken.get()==0?"n/a":String.format(java.util.Locale.UK,"%.2fs",(firstToken.get()-start)/1000.0)
                     ));
 
+                    if(aurora!=null)aurora.responding(true);
                     writer.finish(answer,this::finishRequest);
                 });
 
@@ -2300,6 +2311,7 @@ public class MainActivity extends Activity {
         requestEpoch++;
         if(orb!=null) orb.thinking(false);
         busy=false;
+        if(aurora!=null)aurora.responding(false);
         GlassMotion.inference(false);
         updateGraphics();
         send.setEnabled(true);

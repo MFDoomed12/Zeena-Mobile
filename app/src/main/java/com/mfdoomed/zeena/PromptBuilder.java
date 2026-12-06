@@ -63,8 +63,14 @@ public final class PromptBuilder {
             if (!role.equals("user")
                 && !role.equals("assistant")) continue;
 
-            if (content.length() > 1200) {
-                content = content.substring(0, 1200);
+            int budget=historyLimit<=2?900:600;
+
+            if(content.length()>budget){
+                content=content.substring(0,budget/2)
+                    +" ... "+
+                    content.substring(
+                        content.length()-budget/2
+                    );
             }
 
             message(prompt, role, content);

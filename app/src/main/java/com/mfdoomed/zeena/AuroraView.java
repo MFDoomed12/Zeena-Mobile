@@ -75,6 +75,14 @@ public final class AuroraView extends View {
     }
     private boolean running=true;
     private boolean busy=false;
+    private boolean responding=false;
+    private float responseEnergy=0f;
+    private long responseFrame=0L;
+
+    public void responding(boolean active){
+        responding=active;
+        invalidate();
+    }
     private boolean focus=false;
 
     private final long started=
@@ -105,7 +113,7 @@ public final class AuroraView extends View {
         boolean running,boolean busy,
         boolean focus,boolean startup
     ) {
-        if(!running || (busy && !startup)){flow.pause();pacer.stop();}
+        if(!running){flow.pause();pacer.stop();}
 
         this.running=running;
         this.busy=busy;
@@ -211,19 +219,34 @@ public final class AuroraView extends View {
         int fps=Velocity.fps(
             getContext(),appearance);
 
-        if(startup) fps=Velocity.startupFps(getContext(),appearance);
+        if(startup)
+            fps=Velocity.startupFps(getContext(),appearance);
+        else if(busy)
+            fps=Math.min(fps,Edition.lite(getContext())?15:30);
         boolean motion=Velocity.motionRequested(appearance)
             && appearance.auroraMotion()
-            && running && (!busy || startup) && fps>0;
+            && running && fps>0;
 
         // Focus uses the selected profile; Velocity still enforces thermal and battery limits.
 
-        
+
 
         frozenTime=flow.update(
             motion,appearance.auroraSpeed()/50f);
 
         double t=frozenTime;
+
+        long now=SystemClock.elapsedRealtime();
+        float dt=responseFrame==0?0f:
+            Math.min(.1f,(now-responseFrame)/1000f);
+        responseFrame=now;
+
+        float target=busy&&!startup
+            ?(responding?1f:.45f):0f;
+
+        if(!motion)responseEnergy=0f;
+        else responseEnergy+=(target-responseEnergy)
+            *Math.min(1f,dt*3f);
 
         // Cache lighting at reduced resolution.
         // Rebuild only for a new size or colour.
@@ -286,8 +309,23 @@ public final class AuroraView extends View {
 
         // Static dimmed character remains visible during inference. No moving particles.
         if(busy && !startup){
-            if(appearance.collection()==3)outline.draw(canvas,getContext(),appearance,w,h,t,true);
-            pacer.stop();return;
+            count=Math.min(count,
+                Edition.lite(getContext())?5:12);
+        }
+
+        if(responseEnergy>.005f && motion){
+            float glowRadius=Math.max(w,h)*.72f;
+            matrix.setScale(glowRadius,glowRadius);
+            matrix.postTranslate(
+                w*(.5f+.12f*(float)Math.sin(t*.7)),
+                h*.48f
+            );
+            light.setLocalMatrix(matrix);
+            paint.setShader(light);
+            paint.setAlpha((int)(110*responseEnergy));
+            canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(null);
+            paint.setAlpha(255);
         }
 
         int color=Appearance.mix(
@@ -325,7 +363,8 @@ public final class AuroraView extends View {
                 (float)Math.sin(t*.5+phase[i])*12*density;
 
             double position=py[i]-t*
-                (startup?.025:.008)*speed[i];
+                (startup?.025:.008+.018*responseEnergy)
+                *speed[i];
 
             float y=(float)(
                 position-Math.floor(position)

@@ -72,9 +72,7 @@ public final class EngineRouter {
 
 
     public static String selected(Context c) {
-        return c.getSharedPreferences(
-            "zeena_engine", Context.MODE_PRIVATE
-        ).getString("model", "gemma");
+        return Edition.selected(c);
     }
 
     public static void select(Context c, String model) {
@@ -84,13 +82,11 @@ public final class EngineRouter {
     }
 
     public static boolean exists(Context c) {
-        return selected(c).equals("auto") ? available(c,"gemma") || available(c,"qwen") : available(c,selected(c));
+        return available(c,selected(c));
     }
 
     public static String name(Context c) {
-        return selected(c).equals("auto") ? "Automatic" : selected(c).equals("gemma")
-            ? "Gemma 4 E2B"
-            : "Qwen3 1.7B";
+        return Edition.name(c);
     }
 
     public static synchronized void importModel(
@@ -116,22 +112,11 @@ public final class EngineRouter {
     }
 
     public static synchronized void start(Context c)
-        throws Exception {
-
+            throws Exception {
         Guardian.checkDevice(c);
-        String requested = selected(c);
-        if(requested.equals("auto")) {
-            requested=available(c,active)?active:available(c,"gemma")?"gemma":"qwen";
-            try { load(c,requested); }
-            catch(Exception | LinkageError e) {
-                if(e instanceof SafetyCancellation) throw e;
-                Guardian.checkDevice(c);
-                String other=requested.equals("gemma")?"qwen":"gemma";
-                if(!available(c,other)) throw e;
-                load(c,other);
-            }
-        } else load(c,requested);
+        load(c,selected(c));
     }
+
 
     private static boolean available(Context c,String model) {
         return model.equals("gemma")?GemmaModelManager.exists(c):model.equals("qwen") && ModelManager.exists(c);
@@ -178,13 +163,14 @@ public final class EngineRouter {
         return "Qwen3 1.7B | CPU";
     }
 
-    public static synchronized String selfTest() {
+    public static synchronized String selfTest(
+            Context c) throws Exception {
         if (active.equals("gemma")) {
             return GemmaEngine.selfTest();
         }
 
         if (active.equals("qwen")) {
-            return StandaloneEngine.selfTest();
+            return protectQwen(c,StandaloneEngine::selfTest);
         }
 
         throw new IllegalStateException(
@@ -193,36 +179,21 @@ public final class EngineRouter {
     }
 
     public static synchronized String respond(
-        Context c, JSONArray history, String question,
-        java.util.function.Consumer<String> update
+            Context c, JSONArray history,
+            String question,
+            java.util.function.Consumer<String> update
     ) throws Exception {
         Guardian.checkDevice(c);
-        if(!selected(c).equals("auto")) return generate(c,history,question,update);
-        String q=question.toLowerCase(java.util.Locale.ROOT);
-        boolean technical=q.matches("(?s).*\\b(debug|python|java|kotlin|javascript|sql|algorithm|equation|code|programming)\\b.*");
-        boolean creative=q.matches("(?s).*\\b(story|poem|creative|roleplay|explain|summarise|summarize)\\b.*");
-        String target=technical?"qwen":creative?"gemma":active;
-        if(!available(c,target) || (available(c,active) && android.os.SystemClock.elapsedRealtime()-lastSwitch<30000)) target=active;
-        if(!available(c,target)) target=available(c,"gemma")?"gemma":"qwen";
-        final boolean[] emitted={false};
-        try {
-            load(c,target);
-            return generate(c,history,question,p->{emitted[0]=true;update.accept(p);});
-        } catch(Exception | LinkageError e) {
-            String other=target.equals("gemma")?"qwen":"gemma";
-            if(e instanceof SafetyCancellation) throw e;
-            Guardian.checkDevice(c);
-            if(emitted[0] || !available(c,other)) throw e;
-            load(c,other);
-            return generate(c,history,question,update);
-        }
+        load(c,selected(c));
+        return generate(c,history,question,update);
     }
+
 
     private static String generate(Context c,JSONArray history,String question,java.util.function.Consumer<String> update) throws Exception {
 
         if (active.equals("qwen")) {
             return protectQwen(c,()->
-                StandaloneEngine.respond(history,question));
+                StandaloneEngine.respond(history,question,update));
         }
 
         if (!active.equals("gemma")) {

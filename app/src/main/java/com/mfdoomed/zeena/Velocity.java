@@ -39,6 +39,8 @@ public final class Velocity {
         sample(c);
         if(!motionRequested(a) || thermal>=3) return 0;
         if(saver) return 15;
+        if(Edition.lite(c))
+            return thermal>=2?15:30;
         return thermal>=2 ? Math.min(requested(a),a.performance()==0?15:30) : requested(a);
     }
     public static int startupFps(Context c, Appearance a) {
@@ -49,10 +51,10 @@ public final class Velocity {
     public static int particles(Context c, Appearance a,int requested) {
         sample(c);
         int cap=thermal>=2||saver?8:a.performance()==0?8:a.performance()==1?20:80;
-        return Math.min(requested,cap);
+        return Math.min(Math.min(requested,cap),Edition.particleCap(c));
     }
     public static boolean richLighting(Context c,Appearance a) {
-        sample(c); return !saver && thermal<2 && a.performance()==2;
+        sample(c); return !Edition.lite(c) && !saver && thermal<2 && a.performance()==2;
     }
     private static long lastFrame=0, windowStart=0;
     private static int frames=0;

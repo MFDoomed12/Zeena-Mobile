@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <mutex>
 #include <atomic>
+#include <thread>
+#include <chrono>
 #include <memory>
 #include <stdexcept>
 #include <climits>
@@ -157,8 +159,16 @@ Java_com_mfdoomed_zeena_NativeEngine_loadNative(
         cp.n_ctx = 2048;
         cp.n_batch = 256;
         cp.n_ubatch = 128;
-        cp.n_threads = 4;
-        cp.n_threads_batch = 6;
+        unsigned int cores=std::thread::hardware_concurrency();
+        if(cores==0)cores=4;
+
+        cp.n_threads=static_cast<int>(
+            std::max(1u,std::min(4u,cores/2u))
+        );
+
+        cp.n_threads_batch=static_cast<int>(
+            std::max(1u,std::min(6u,cores))
+        );
         cp.n_seq_max = 1;
         cp.no_perf = false;
         cp.abort_callback = guardian_abort;
@@ -231,7 +241,7 @@ JNIEXPORT jbyteArray JNICALL
 Java_com_mfdoomed_zeena_NativeEngine_generateNative(
     JNIEnv *env, jclass,
     jbyteArray prompt_bytes,
-    jint requested_tokens
+    jint requested_tokens, jobject callback
 ) {
     std::lock_guard<std::mutex> lock(engine_mutex);
 
@@ -357,6 +367,25 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
 
         std::string answer;
 
+        jmethodID publish=nullptr;
+
+        if(callback){
+            jclass cls=env->GetObjectClass(callback);
+            if(!cls)return nullptr;
+
+            publish=env->GetMethodID(
+                cls,"accept","(Ljava/lang/Object;)V"
+            );
+
+            env->DeleteLocalRef(cls);
+            if(!publish)return nullptr;
+        }
+
+        auto last_update=
+            std::chrono::steady_clock::now();
+
+        size_t published=0;
+
         for (int i = 0; i < limit; ++i) {
             guardian_check();
             llama_token token = llama_sampler_sample(
@@ -389,6 +418,39 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
                 }
 
                 answer.append(buffer.data(), n);
+            }
+
+            if(callback && publish &&
+               answer.size()>published){
+
+                auto now=
+                    std::chrono::steady_clock::now();
+
+                auto elapsed=
+                    std::chrono::duration_cast<
+                        std::chrono::milliseconds
+                    >(now-last_update).count();
+
+                if(elapsed>=120){
+                    guardian_check();
+
+                    jbyteArray partial=
+                        write_bytes(env,answer);
+
+                    if(!partial)return nullptr;
+
+                    env->CallVoidMethod(
+                        callback,publish,partial
+                    );
+
+                    env->DeleteLocalRef(partial);
+
+                    if(env->ExceptionCheck())
+                        return nullptr;
+
+                    published=answer.size();
+                    last_update=now;
+                }
             }
 
             if (i + 1 < limit) {

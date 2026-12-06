@@ -15,7 +15,8 @@ public final class NativeEngine {
     private static native void loadNative(byte[] path);
 
     private static native byte[] generateNative(
-        byte[] prompt, int maxTokens
+        byte[] prompt, int maxTokens,
+        java.util.function.Consumer<byte[]> callback
     );
 
     public static native boolean isReady();
@@ -31,9 +32,37 @@ public final class NativeEngine {
     public static String generate(
         String prompt, int maxTokens
     ) {
-        byte[] result = generateNative(
+        return generate(prompt,maxTokens,null);
+    }
+
+    public static String generate(
+        String prompt,int maxTokens,
+        java.util.function.Consumer<String> update
+    ){
+        java.util.function.Consumer<byte[]> callback=
+            update==null?null:bytes->{
+                java.nio.charset.CharsetDecoder decoder=
+                    StandardCharsets.UTF_8.newDecoder();
+
+                decoder.onMalformedInput(
+                    java.nio.charset.CodingErrorAction.REPORT
+                );
+
+                try{
+                    String partial=decoder.decode(
+                        java.nio.ByteBuffer.wrap(bytes)
+                    ).toString();
+
+                    update.accept(partial.trim());
+                }catch(java.nio.charset.CharacterCodingException
+                    incomplete){
+                    // Wait for the next complete UTF-8 update.
+                }
+            };
+
+        byte[] result=generateNative(
             prompt.getBytes(StandardCharsets.UTF_8),
-            maxTokens
+            maxTokens,callback
         );
 
         if (result == null) {

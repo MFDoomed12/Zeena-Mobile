@@ -59,7 +59,8 @@ public final class StandaloneEngine {
 
     public static synchronized String respond(
         JSONArray history,
-        String question
+        String question,
+        java.util.function.Consumer<String> update
     ) {
 
         if (!NativeEngine.isReady()) {
@@ -77,7 +78,7 @@ public final class StandaloneEngine {
                 );
 
                 String answer =
-                    NativeEngine.generate(prompt, 256);
+                    NativeEngine.generate(prompt,256,update);
 
                 if (answer.isEmpty()) {
                     throw new IllegalStateException(
