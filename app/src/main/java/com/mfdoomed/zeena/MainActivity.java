@@ -417,7 +417,7 @@ public class MainActivity extends Activity {
         if(Guardian.recovering()){
             status.setText("Guardian: interrupted operation detected");
             startupFailure("Guardian detected an interrupted operation. Graphics are simplified for this session. Retry intelligence or continue without an AI model.");
-        }else if(shouldProvision())showProvision();else checkEngine();
+        }else if(shouldProvision())showProvision();else if(!Personality.configured(this))showIdentityWelcome();else checkEngine();
     }
 
 
@@ -1895,6 +1895,17 @@ public class MainActivity extends Activity {
 
     public String performanceStatus(){return status==null?"Not initialised":status.getText().toString();}
     public void setupModels(){if(busy||listen==null||listen.active())return;showProvision();}
+    private void showIdentityWelcome(){
+        if(isDestroyed()||busy||setupPanel!=null)return;
+        awakeningCentre.setVisibility(View.GONE);
+        setupPanel=new ScrollView(this);setupPanel.setFillViewport(true);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(24),dp(16),dp(16));setupPanel.addView(form,new ScrollView.LayoutParams(-1,-2));
+        TextView heading=new TextView(this);heading.setText("Welcome to Project Identity");heading.setTextSize(24);heading.setTextColor(Color.WHITE);form.addView(heading);
+        IdentityView identity=new IdentityView(this,appearance);form.addView(identity);
+        Button next=new Button(this);next.setText("Continue to Zeena");next.setAllCaps(false);next.setTextColor(Color.WHITE);next.setBackground(appearance.glass(dp(24),dp(1),true));form.addView(next,new LinearLayout.LayoutParams(-1,dp(52)));
+        next.setOnClickListener(v->{identity.save();hideProvisionPanel();checkEngine();});
+        FrameLayout.LayoutParams panelParams=new FrameLayout.LayoutParams(-1,-1);panelParams.bottomMargin=dp(36);awakening.addView(setupPanel,panelParams);updateSafeArea();updateGraphics();
+    }
     private void hideProvisionPanel(){
         if(setupPanel!=null){if(awakening!=null)awakening.removeView(setupPanel);setupPanel=null;}
         if(awakeningCentre!=null)awakeningCentre.setVisibility(View.VISIBLE);
@@ -1940,6 +1951,7 @@ public class MainActivity extends Activity {
     glass.addView(compatibility);
         TextView modelHeading=text("Choose your Zeena edition",18);modelHeading.setPadding(0,dp(18),0,dp(8));glass.addView(modelHeading);
         RadioGroup group=new RadioGroup(this);for(int i=0;i<2;i++){RadioButton radio=new RadioButton(this);radio.setId(700+i);radio.setText(names[i]+((i==0&&recommended.equals("gemma"))||(i==1&&recommended.equals("qwen"))?"\nRecommended for this device":""));radio.setTextColor(Color.WHITE);radio.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));radio.setMinHeight(dp(54));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));}group.check(700+choice[0]);glass.addView(group);
+        IdentityView identity=new IdentityView(this,appearance);glass.addView(identity,new LinearLayout.LayoutParams(-1,-2));
         CheckBox voice=new CheckBox(this);voice.setText("Offline voice recognition · 32 MB");voice.setTextColor(Color.WHITE);voice.setChecked(setupPrefs().getBoolean("voice",true));voice.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));glass.addView(voice);
         TextView estimate=text("",13);estimate.setTextColor(appearance.muted());estimate.setPadding(0,dp(10),0,dp(10));glass.addView(estimate);
         TextView privacy=text("Models are downloaded over HTTPS from Hugging Face. Wi-Fi is recommended. No conversation or audio data is included in these requests. Chat and voice recognition run locally after setup.\n\nThe downloaded models are verified before activation. Device compatibility is confirmed by the Guardian self-test.",13);privacy.setTextColor(appearance.muted());glass.addView(privacy);
@@ -1955,7 +1967,7 @@ public class MainActivity extends Activity {
         install.setAlpha(space?1f:.55f);
         };
         group.setOnCheckedChangeListener((g,id)->{if(id==700||id==701){choice[0]=id-700;refreshEstimate.run();}});voice.setOnCheckedChangeListener((v,checked)->refreshEstimate.run());refreshEstimate.run();
-        install.setOnClickListener(v->startProvision(choice[0]==0?"gemma":"qwen",voice.isChecked()));later.setOnClickListener(v->deferProvision());
+        install.setOnClickListener(v->{identity.save();startProvision(choice[0]==0?"gemma":"qwen",voice.isChecked());});later.setOnClickListener(v->{identity.save();deferProvision();});
         FrameLayout.LayoutParams panelParams=new FrameLayout.LayoutParams(-1,-1);panelParams.bottomMargin=dp(36);awakening.addView(setupPanel,panelParams);
         setupPanel.requestFocus();updateSafeArea();updateGraphics();
         if(GlassMotion.canAnimate(this,appearance)){setupPanel.setAlpha(0f);setupPanel.setTranslationY(dp(12));setupPanel.animate().alpha(1f).translationY(0f).setDuration(380).start();}

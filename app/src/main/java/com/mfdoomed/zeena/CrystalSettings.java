@@ -94,12 +94,12 @@ public final class CrystalSettings
 
         if(page==0) {
             addView(label("Settings",25));
-            String[] names={"Appearance","Intelligence","Performance","Animations","About Zeena"};
-            String[] descriptions={"Colours, themes and glass","Local models and imports","Project Velocity","Atmosphere and motion","Version and development history"};
+            String[] names={"Appearance","Intelligence","Performance","Animations","About Zeena","Personalisation"};
+            String[] descriptions={"Colours, themes and glass","Local models and imports","Project Velocity","Atmosphere and motion","Version and development history","Choose how Zeena speaks with you"};
             for(int i=0;i<names.length;i++){final int target=i+1; tile(names[i]+"\n"+descriptions[i],()->open(target));}
         } else {
             tile("‹ Back to settings",()->open(0));
-            switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;}
+            switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;case 6: identityPage();break;}
         }
         GlassMotion.styleControls(this,appearance);
         GlassMotion.bindTree(this,appearance);
@@ -313,6 +313,10 @@ public final class CrystalSettings
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }
     }
+    private void identityPage(){
+        IdentityView identity=new IdentityView(getContext(),appearance);addView(identity);
+        tile("Save personality",()->{identity.save();android.widget.Toast.makeText(getContext(),"Personality updated",android.widget.Toast.LENGTH_SHORT).show();rebuild();});
+    }
     private void intelligencePage(){
         addView(label("Intelligence",18));
         addView(label(
@@ -323,7 +327,7 @@ public final class CrystalSettings
         ));
 
         Button model = new Button(getContext());
-        model.setText("Select AI model");
+        model.setText("Choose Zeena edition");
         model.setAllCaps(false);
         model.setTextColor(Color.WHITE);
         model.setBackground(
@@ -472,8 +476,8 @@ public final class CrystalSettings
         addView(label("Guardian · Local model integrity checks · Offline",14));
         tile("Copy Guardian diagnostic report",()->((MainActivity)getContext()).copyGuardianReport());
         if(appearance.safeMode())tile("Restore normal graphics",()->((MainActivity)getContext()).restoreGraphics());
-        String[] names={"V1.0 — Horizon","V0.9.9.2 — Guardian","V0.9.9.1 — Perfection","V0.9.8.2 — Resonance II","V0.9.8.1 — Resonance","V0.9.8 — Listen","V0.9.7.2 — Flow","V0.9.7.1 — Clarity","V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
-        String[] changes={"Automatic model setup, device checks, verified downloads and theme-aware branding.","Recovery journal, verified speech models, import safeguards and consistent focus FPS.","Frame pacing, unified controls, portrait caching and smoother writing/voice presentation.","Incremental speech transcription and cinematic startup.","Inline microphone interface and spelling context.","Offline Whisper speech input.","Adaptive startup scheduling and transition.","Character reveal and Markdown preview improvements.","Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
+        String[] names={"V1.1.2 — Identity","V1.1.1 — Velocity Ultra","V1.1 — Duality","V1.0.1 — Sentinel","V1.0 — Horizon","V0.9.9.2 — Guardian","V0.9.9.1 — Perfection","V0.9.8.2 — Resonance II","V0.9.8.1 — Resonance","V0.9.8 — Listen","V0.9.7.2 — Flow","V0.9.7.1 — Clarity","V0.9.7 — Serenity","V0.9.6 — Adaptive","V0.9.5 — Lightweight","V0.9.2 — Nichirin Refinement","V0.9.1 — Organise & Nichirin","V0.9 — Eden","V0.8.4 — Fluidity","V0.8.3 — Living Glass","V0.8.2","V0.8.1 — Velocity"};
+        String[] changes={"Personalities and secret profile.","Native token cache and graphics.","Standard and Lite editions.","Encrypted memory and Guardian security.","Automatic model setup, device checks, verified downloads and theme-aware branding.","Recovery journal, verified speech models, import safeguards and consistent focus FPS.","Frame pacing, unified controls, portrait caching and smoother writing/voice presentation.","Incremental speech transcription and cinematic startup.","Inline microphone interface and spelling context.","Offline Whisper speech input.","Adaptive startup scheduling and transition.","Character reveal and Markdown preview improvements.","Buffered writing, softer glass and lifecycle refinement.","Automatic model routing and startup optimisation.","Reduced inference rendering overhead.","Explicit character selection and atomic theme/accent updates.","Categorised settings, edition labels and breathing effects.","Nature collection, fixed palettes and themed startup.","Softer edge lighting and progressive message reveal.","Glass motion and message transitions.","Visual and navigation refinements.","Adaptive rendering and thermal limits."};
         for(int i=0;i<names.length;i++){TextView detail=label(changes[i],14);detail.setVisibility(GONE);tile(names[i],()->detail.setVisibility(detail.getVisibility()==GONE?VISIBLE:GONE));addView(detail);}
     }
 }

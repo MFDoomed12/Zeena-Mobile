@@ -58,7 +58,7 @@ public final class StandaloneEngine {
     }
 
     public static synchronized String respond(
-        JSONArray history,
+        Context context, JSONArray history,
         String question,
         java.util.function.Consumer<String> update
     ) {
@@ -74,7 +74,7 @@ public final class StandaloneEngine {
         for (int limit : limits) {
             try {
                 String prompt = PromptBuilder.build(
-                    history, question, limit
+                    history, question, limit, Personality.instructions(context)
                 );
 
                 String answer =

@@ -193,7 +193,7 @@ public final class EngineRouter {
 
         if (active.equals("qwen")) {
             return protectQwen(c,()->
-                StandaloneEngine.respond(history,question,update));
+                StandaloneEngine.respond(c,history,question,update));
         }
 
         if (!active.equals("gemma")) {
@@ -205,16 +205,16 @@ public final class EngineRouter {
         StringBuilder prompt = new StringBuilder();
 
         prompt.append(
-            "You are Zeena, a warm, confident, helpful "
+            "You are Zeena, a helpful "
             + "personal AI assistant developed by MFdoomed. "
-            + "Speak naturally, like a friendly human assistant. "
+            + Personality.instructions(c) + "Speak naturally. "
             + "Use contractions and conversational language. "
             + "Avoid robotic greetings and repetitive explanations. "
             + "Never prefix your response with Zeena or Assistant. "
             + "Use Markdown when it improves readability. "
             + "Prefer ordinary readable mathematical symbols. "
             + "Use fenced code blocks for programming. "
-            + "Be accurate and concise. "
+            + "Be accurate and relevant. "
             + "Admit uncertainty. Never invent capabilities. "
             + "Respect user corrections. "
             + "You operate locally without internet access. "

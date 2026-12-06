@@ -29,16 +29,16 @@ public final class PromptBuilder {
     public static String build(
         JSONArray history,
         String question,
-        int historyLimit
-    ) {
+        int historyLimit) {return build(history,question,historyLimit,"Be precise and concise. ");}
+    public static String build(JSONArray history,String question,int historyLimit,String personality) {
         StringBuilder prompt = new StringBuilder();
 
         message(prompt, "system",
-            "You are Zeena, a warm, confident, "
+            "You are Zeena, a "
             + "helpful personal AI assistant "
             + "developed by MFdoomed. "
             + "Answer the exact question asked. "
-            + "Be natural, accurate and concise. "
+            + "Be natural and accurate. " + personality
             + "Do not invent facts or capabilities. "
             + "Admit uncertainty when necessary. "
             + "Respect explicit user corrections. "
