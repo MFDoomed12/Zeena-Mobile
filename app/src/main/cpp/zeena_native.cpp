@@ -7,6 +7,7 @@
 #include <atomic>
 #include <thread>
 #include <chrono>
+#include <android/log.h>
 #include <memory>
 #include <stdexcept>
 #include <climits>
@@ -50,7 +51,18 @@ static llama_model *model = nullptr;
 static llama_context *context = nullptr;
 static bool backend_ready = false;
 
+static std::vector<llama_token> cached_tokens;
+
+struct CacheTransaction {
+    bool committed=false;
+
+    ~CacheTransaction(){
+        if(!committed)cached_tokens.clear();
+    }
+};
+
 static void release_model() {
+    cached_tokens.clear();
     if (context) {
         llama_free(context);
         context = nullptr;
@@ -157,17 +169,17 @@ Java_com_mfdoomed_zeena_NativeEngine_loadNative(
         auto cp = llama_context_default_params();
 
         cp.n_ctx = 2048;
-        cp.n_batch = 256;
-        cp.n_ubatch = 128;
+        cp.n_batch = 512;
+        cp.n_ubatch = 256;
         unsigned int cores=std::thread::hardware_concurrency();
         if(cores==0)cores=4;
 
         cp.n_threads=static_cast<int>(
-            std::max(1u,std::min(4u,cores/2u))
+            std::max(1u,std::min(6u,cores-1u))
         );
 
         cp.n_threads_batch=static_cast<int>(
-            std::max(1u,std::min(6u,cores))
+            std::max(1u,std::min(8u,cores))
         );
         cp.n_seq_max = 1;
         cp.no_perf = false;
@@ -293,9 +305,37 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
 
         count = actual;
 
-        llama_memory_clear(
-            llama_get_memory(context), true
+        CacheTransaction transaction;
+
+        auto inference_start=
+            std::chrono::steady_clock::now();
+
+        auto memory=llama_get_memory(context);
+
+        int reused=0;
+
+        int maximum=std::min(
+            count-1,
+            static_cast<int>(cached_tokens.size())
         );
+
+        while(reused<maximum &&
+              cached_tokens[reused]==tokens[reused]){
+            ++reused;
+        }
+
+        if(reused==0 ||
+           !llama_memory_seq_rm(
+               memory,0,reused,-1
+           )){
+            llama_memory_clear(memory,true);
+            reused=0;
+        }
+
+        cached_tokens.resize(reused);
+        cached_tokens.reserve(count+limit);
+
+        guardian_check();
 
         std::unique_ptr<
             llama_batch_ext,
@@ -339,9 +379,9 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
             sampler.get(), llama_sampler_init_dist(LLAMA_DEFAULT_SEED)
         );
 
-        int position = 0;
+        int position = reused;
         int batch_size = std::min(
-            256, (int)llama_n_batch(context)
+            512, (int)llama_n_batch(context)
         );
 
         if (batch_size <= 0) {
@@ -362,10 +402,22 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
                 position + size == count
             );
 
+            cached_tokens.insert(
+                cached_tokens.end(),
+                tokens.begin()+position,
+                tokens.begin()+position+size
+            );
+
             position += size;
         }
 
+        auto prompt_finished=
+            std::chrono::steady_clock::now();
+
+        int generated=0;
+
         std::string answer;
+        answer.reserve(2048);
 
         jmethodID publish=nullptr;
 
@@ -395,6 +447,8 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
             if (llama_vocab_is_eog(vocab, token)) {
                 break;
             }
+
+            ++generated;
 
             char piece[256];
 
@@ -431,7 +485,7 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
                         std::chrono::milliseconds
                     >(now-last_update).count();
 
-                if(elapsed>=120){
+                if(published==0 || elapsed>=100){
                     guardian_check();
 
                     jbyteArray partial=
@@ -458,11 +512,43 @@ Java_com_mfdoomed_zeena_NativeEngine_generateNative(
                     batch.get(), &token, 1,
                     position++, true
                 );
+
+                cached_tokens.push_back(token);
             }
         }
 
         guardian_check();
-        return write_bytes(env, answer);
+        auto finished=
+            std::chrono::steady_clock::now();
+
+        double prompt_ms=
+            std::chrono::duration<double,std::milli>(
+                prompt_finished-inference_start
+            ).count();
+
+        double generation_ms=
+            std::chrono::duration<double,std::milli>(
+                finished-prompt_finished
+            ).count();
+
+        __android_log_print(
+            ANDROID_LOG_INFO,"ZeenaVelocity",
+            "prompt=%d reused=%d prompt_ms=%.1f "
+            "generated=%d generation_ms=%.1f "
+            "tokens_per_sec=%.2f",
+            count,reused,prompt_ms,
+            generated,generation_ms,
+            generated*1000.0/
+                std::max(1.0,generation_ms)
+        );
+
+        jbyteArray result=write_bytes(env,answer);
+
+        if(result && !env->ExceptionCheck()){
+            transaction.committed=true;
+        }
+
+        return result;
 
     } catch (const std::exception &e) {
         throw_error(env, e.what());

@@ -78,6 +78,8 @@ public final class AuroraView extends View {
     private boolean responding=false;
     private float responseEnergy=0f;
     private long responseFrame=0L;
+    private double particleTravel=0;
+    private double previousParticleTime=0;
 
     public void responding(boolean active){
         responding=active;
@@ -207,6 +209,8 @@ public final class AuroraView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
 
+        final boolean lite=Edition.lite(getContext());
+
         float w=getWidth();
         float h=getHeight();
 
@@ -222,7 +226,9 @@ public final class AuroraView extends View {
         if(startup)
             fps=Velocity.startupFps(getContext(),appearance);
         else if(busy)
-            fps=Math.min(fps,Edition.lite(getContext())?15:30);
+            fps=Math.min(fps,lite?24:30);
+        else if(lite && responseEnergy>.02f)
+            fps=Math.min(fps,60);
         boolean motion=Velocity.motionRequested(appearance)
             && appearance.auroraMotion()
             && running && fps>0;
@@ -246,7 +252,16 @@ public final class AuroraView extends View {
 
         if(!motion)responseEnergy=0f;
         else responseEnergy+=(target-responseEnergy)
-            *Math.min(1f,dt*3f);
+            *Math.min(1f,dt*4f);
+
+        double step=Math.max(
+            0,Math.min(.15,t-previousParticleTime)
+        );
+
+        previousParticleTime=t;
+
+        particleTravel+=step*
+            (.008+.018*responseEnergy);
 
         // Cache lighting at reduced resolution.
         // Rebuild only for a new size or colour.
@@ -310,11 +325,12 @@ public final class AuroraView extends View {
         // Static dimmed character remains visible during inference. No moving particles.
         if(busy && !startup){
             count=Math.min(count,
-                Edition.lite(getContext())?5:12);
+                lite?5:12);
         }
 
         if(responseEnergy>.005f && motion){
-            float glowRadius=Math.max(w,h)*.72f;
+            float glowRadius=Math.max(w,h)*
+                (lite?.40f:.72f);
             matrix.setScale(glowRadius,glowRadius);
             matrix.postTranslate(
                 w*(.5f+.12f*(float)Math.sin(t*.7)),
@@ -323,7 +339,17 @@ public final class AuroraView extends View {
             light.setLocalMatrix(matrix);
             paint.setShader(light);
             paint.setAlpha((int)(110*responseEnergy));
-            canvas.drawRect(0,0,w,h,paint);
+            if(lite){
+                float gx=w*(.5f+.12f*
+                    (float)Math.sin(t*.7));
+
+                canvas.drawCircle(
+                    gx,h*.48f,glowRadius,paint
+                );
+            }else{
+                canvas.drawRect(0,0,w,h,paint);
+            }
+
             paint.setShader(null);
             paint.setAlpha(255);
         }
@@ -362,8 +388,8 @@ public final class AuroraView extends View {
             float x=px[i]*w+
                 (float)Math.sin(t*.5+phase[i])*12*density;
 
-            double position=py[i]-t*
-                (startup?.025:.008+.018*responseEnergy)
+            double position=py[i]-
+                (startup?t*.025:particleTravel)
                 *speed[i];
 
             float y=(float)(

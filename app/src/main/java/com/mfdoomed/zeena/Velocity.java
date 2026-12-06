@@ -40,7 +40,7 @@ public final class Velocity {
         if(!motionRequested(a) || thermal>=3) return 0;
         if(saver) return 15;
         if(Edition.lite(c))
-            return thermal>=2?15:30;
+            return thermal>=2?15:requested(a);
         return thermal>=2 ? Math.min(requested(a),a.performance()==0?15:30) : requested(a);
     }
     public static int startupFps(Context c, Appearance a) {
