@@ -21,7 +21,7 @@ final class Provision {
  private static HttpsURLConnection connect(Spec s,long offset)throws IOException{
   URL u=new URL(s.url);
   for(int i=0;i<8;i++){
-   if(!allowed(u))throw new IOException("Untrusted download redirect");
+   if(!allowed(u))throw new IOException("HRZ-101: Untrusted download redirect");
    HttpsURLConnection h=(HttpsURLConnection)u.openConnection();h.setInstanceFollowRedirects(false);h.setConnectTimeout(20000);h.setReadTimeout(30000);h.setRequestProperty("Accept-Encoding","identity");if(offset>0)h.setRequestProperty("Range","bytes="+offset+"-");
    try{int code=h.getResponseCode();if(code==301||code==302||code==303||code==307||code==308){String next=h.getHeaderField("Location");if(next==null)throw new IOException("Missing redirect");u=new URL(u,next);h.disconnect();continue;}return h;}catch(IOException e){h.disconnect();throw e;}
   }throw new IOException("Too many redirects");
@@ -33,19 +33,64 @@ final class Provision {
  static long remaining(Spec s){if(s.file.isFile()&&s.file.length()==s.size)return 0;long n=partial(s).length();return s.size-(n<=s.size?n:0);}
  static synchronized void install(Spec s,Progress progress,BooleanSupplier paused)throws IOException{
   ensureRunning(paused);
-  if(s.file.isFile()){progress.update("Verifying existing "+s.file.getName()+"…",-1);try{Guardian.verifyOnce(s.file,s.hash,s.size);return;}catch(IOException invalid){/* preserve old file until verified replacement */}}
+  if(s.file.isFile()){
+        progress.update("Verifying existing "+s.file.getName()+"…",-1);
+        boolean valid=false;
+        try{
+            Guardian.verifyOnce(s.file,s.hash,s.size);
+            valid=true;
+        }catch(IOException invalid){
+            // Preserve old model until replacement is verified.
+        }
+        ensureRunning(paused);
+        if(valid)return;
+    }
   File dir=s.file.getParentFile();if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create model directory");
   File part=partial(s);long offset=part.isFile()?part.length():0;
   if(offset>s.size){if(!part.delete())throw new IOException("Cannot reset partial download");offset=0;}
   if(dir.getUsableSpace()<s.size-offset+536870912L)throw new IOException("Not enough storage for setup");
   if(offset<s.size){ensureRunning(paused);HttpsURLConnection h=connect(s,offset);try{
-   int code=h.getResponseCode();if(code==200)offset=0;else if(code==206){String range=h.getHeaderField("Content-Range");if(!("bytes "+offset+"-"+(s.size-1)+"/"+s.size).equals(range))throw new IOException("Unexpected download range");}else throw new IOException("Model server returned HTTP "+code);
+   int code=h.getResponseCode();if(code==200)offset=0;else if(code==206){String range=h.getHeaderField("Content-Range");if(!("bytes "+offset+"-"+(s.size-1)+"/"+s.size).equals(range))throw new IOException("HRZ-102: Unexpected download range");}else throw new IOException("Model server returned HTTP "+code);
    if(dir.getUsableSpace()<s.size-offset+536870912L)throw new IOException("Not enough storage for setup");
-   long total=offset;int prev=-1;try(InputStream in=h.getInputStream();FileOutputStream out=new FileOutputStream(part,offset>0)){
-    byte[] buf=new byte[262144];int n;while((n=in.read(buf))!=-1){ensureRunning(paused);total+=n;if(total>s.size)throw new IOException("Unexpected model size");out.write(buf,0,n);int pct=(int)(total*100/s.size);if(pct!=prev){prev=pct;progress.update("Downloading "+s.file.getName()+"\n"+pct+"%",pct);}}out.getFD().sync();
-   }if(total!=s.size)throw new IOException("Incomplete download; retry to resume");
+   long total=offset;
+    long initialOffset=offset;
+    long started=android.os.SystemClock.elapsedRealtime();
+    long lastUpdate=0;
+    int prev=-1;try(InputStream in=h.getInputStream();FileOutputStream out=new FileOutputStream(part,offset>0)){
+    byte[] buf=new byte[262144];int n;while((n=in.read(buf))!=-1){ensureRunning(paused);total+=n;if(total>s.size)throw new IOException("HRZ-103: Unexpected model size");out.write(buf,0,n);int pct=(int)(total*100/s.size);long now=android.os.SystemClock.elapsedRealtime();
+    if(lastUpdate==0 || now-lastUpdate>=750 ||
+       (pct==100 && prev!=100)){
+        lastUpdate=now;
+        prev=pct;
+        double elapsed=Math.max(0.001,(now-started)/1000.0);
+        double speed=(total-initialOffset)/elapsed;
+        String eta="Calculating...";
+        if(elapsed>=2 && speed>0){
+            long seconds=(long)Math.ceil((s.size-total)/speed);
+            eta=(seconds/60)+"m "+(seconds%60)+"s";
+        }
+        progress.update(String.format(
+            java.util.Locale.UK,
+            "Downloading model\n%d%% | %.2f / %.2f GB\n%.1f MB/s | ETA: %s",
+            pct,total/1e9,s.size/1e9,speed/1e6,eta),pct);
+    }}out.getFD().sync();
+   }if(total!=s.size)throw new IOException("HRZ-104: Incomplete download; retry to resume");
   }finally{h.disconnect();}}
-  ensureRunning(paused);progress.update("Verifying downloaded model…",-1);try{Guardian.verify(part,s.hash,s.size);}catch(IOException e){part.delete();throw e;}ensureRunning(paused);Guardian.invalidate(s.file);if(!part.renameTo(s.file))throw new IOException("Cannot activate verified model");
+  ensureRunning(paused);progress.update("Verifying downloaded model…",-1);try{Guardian.verify(part,s.hash,s.size);}catch(IOException e){part.delete();throw e;}ensureRunning(paused);Guardian.invalidate(s.file);if(!part.renameTo(s.file))throw new IOException("HRZ-105: Cannot activate verified model");
  }
- private Provision(){}
+
+    static String recommended(Context c){
+        return ram(c)>=7*G?"gemma":"qwen";
+    }
+
+    static String profile(Context c){
+        long memory=ram(c);
+        if(memory<3*G)return "Unsupported";
+        if(memory<4*G)return "Conservative";
+        if(memory<7*G)return "Qwen Balanced";
+        return "Gemma Balanced";
+    }
+
+    private Provision(){}
+
 }

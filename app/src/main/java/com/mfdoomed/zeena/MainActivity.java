@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private ResponseRenderer renderer;
 
 
-    
+
     private FrameLayout stage;
     private AuroraView aurora;
 
@@ -374,7 +374,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        
+
         root.setFocusableInTouchMode(true);
 
         setContentView(stage);
@@ -1113,7 +1113,7 @@ public class MainActivity extends Activity {
             settingsOpen ? View.VISIBLE : View.GONE
         );
 
-        
+
         ((CrystalIcon)settingsButton).symbol(
             settingsOpen?"close":"settings"
         );
@@ -1915,7 +1915,7 @@ public class MainActivity extends Activity {
         }
         long ram=Provision.ram(this);boolean compatible=Provision.arm()&&ram>=3*Provision.G;
         if(!compatible){startupFailure("Automatic setup requires ARM64 and at least 3 GiB usable physical RAM. This device does not meet the preliminary requirements.");return;}
-        String recommended=ram>=7*Provision.G?"gemma":"qwen";
+        String recommended=Provision.recommended(this);
         String selected=EngineRouter.selected(this);
         String pending=setupPrefs().getString("pending","");
         String initial=!pending.isEmpty()?pending:GemmaModelManager.exists(this)&&(!ModelManager.exists(this)||!selected.equals("qwen"))?"gemma":ModelManager.exists(this)?"qwen":recommended;
@@ -1931,7 +1931,9 @@ public class MainActivity extends Activity {
         TextView introduction=text("Your personal intelligence. Your device. Your privacy.",14);introduction.setGravity(Gravity.CENTER);introduction.setTextColor(appearance.muted());introduction.setPadding(0,0,0,dp(20));form.addView(introduction);
         LinearLayout glass=new LinearLayout(this);glass.setOrientation(1);glass.setPadding(dp(16),dp(16),dp(16),dp(16));GlassMotion.material(glass,appearance,26,false);
         form.addView(glass,new LinearLayout.LayoutParams(-1,-2));
-        TextView compatibility=text(String.format(java.util.Locale.UK,"Device check · ARM64\n%.1f GiB physical RAM · %.1f GiB free storage",ram/(double)Provision.G,getFilesDir().getUsableSpace()/(double)Provision.G),14);compatibility.setTextColor(appearance.controlAccent());glass.addView(compatibility);
+        TextView compatibility=text(String.format(java.util.Locale.UK,"Device check · ARM64\n%.1f GiB physical RAM · %.1f GiB free storage",ram/(double)Provision.G,getFilesDir().getUsableSpace()/(double)Provision.G),14);compatibility.append("\nRecommended profile: "+Provision.profile(this));
+    compatibility.setTextColor(appearance.controlAccent());
+    glass.addView(compatibility);
         TextView modelHeading=text("Choose your intelligence",18);modelHeading.setPadding(0,dp(18),0,dp(8));glass.addView(modelHeading);
         RadioGroup group=new RadioGroup(this);for(int i=0;i<2;i++){RadioButton radio=new RadioButton(this);radio.setId(700+i);radio.setText(names[i]+((i==0&&recommended.equals("gemma"))||(i==1&&recommended.equals("qwen"))?"\nRecommended for this device":""));radio.setTextColor(Color.WHITE);radio.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));radio.setMinHeight(dp(54));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));}group.check(700+choice[0]);glass.addView(group);
         CheckBox voice=new CheckBox(this);voice.setText("Offline voice recognition · 32 MB");voice.setTextColor(Color.WHITE);voice.setChecked(setupPrefs().getBoolean("voice",true));voice.setButtonTintList(android.content.res.ColorStateList.valueOf(appearance.controlAccent()));glass.addView(voice);
@@ -1964,11 +1966,43 @@ public class MainActivity extends Activity {
         busy=true;engineReady=false;send.setEnabled(false);clear.setEnabled(false);reconnect.setEnabled(false);updateGraphics();
         startupStage("Preparing verified model installation…");
         worker.execute(()->{long ticket=0;String error=null;try{
-            ticket=Guardian.begin(getApplicationContext(),"model setup");
+            Guardian.checkDevice(getApplicationContext());
+    ticket=Guardian.begin(getApplicationContext(),"model setup");
             EngineRouter.stop();
             Provision.Progress progress=(m,p)->runOnUiThread(()->{if(!isDestroyed()&&provisioning&&!provisionCancelled){startupStage(m);status.setText(m);awakeningProgress.setIndeterminate(p<0);if(p>=0)awakeningProgress.setProgress(p);}});
-            Provision.install(Provision.language(getApplicationContext(),model),progress,()->provisionCancelled);
-            if(voice)Provision.install(Provision.speech(getApplicationContext()),progress,()->provisionCancelled);
+            final long[] lastCheck={0};
+    final String[] safetyFailure={null};
+
+    java.util.function.BooleanSupplier pauseCheck=()->{
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(now-lastCheck[0]>=2000){
+            lastCheck[0]=now;
+            try{
+                Guardian.checkDevice(getApplicationContext());
+            }catch(IOException e){
+                safetyFailure[0]=e.getMessage();
+            }
+        }
+        return provisionCancelled||safetyFailure[0]!=null;
+    };
+
+    try{
+        Provision.install(
+            Provision.language(getApplicationContext(),model),
+            progress,pauseCheck);
+
+        if(voice)Provision.install(
+            Provision.speech(getApplicationContext()),
+            progress,pauseCheck);
+
+        Provision.ensureRunning(pauseCheck);
+    }catch(Provision.Paused e){
+        if(safetyFailure[0]!=null)
+            throw new IOException(safetyFailure[0],e);
+        throw e;
+    }
+
+    Guardian.checkDevice(getApplicationContext());
             Provision.ensureRunning(()->provisionCancelled);
             if(!getSharedPreferences("zeena_engine",MODE_PRIVATE).edit().putString("model",model).commit())throw new IOException("Cannot save selected intelligence");
             if(!setupPrefs().edit().remove("pending").commit())throw new IOException("Cannot finalise setup state");
