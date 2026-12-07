@@ -3,6 +3,7 @@ package com.mfdoomed.zeena;
 import android.content.Context;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 public final class NexusIntelligence {
 
@@ -14,6 +15,12 @@ public final class NexusIntelligence {
 
     public static JSONObject respond(
         Context context, String message
+    ) throws Exception {
+        return respond(context, message, new JSONArray());
+    }
+
+    public static JSONObject respond(
+        Context context, String message, JSONArray history
     ) throws Exception {
 
         JSONObject credentials =
@@ -32,7 +39,7 @@ public final class NexusIntelligence {
 
         JSONObject result = client.chat(
             credentials.getString("device_token"),
-            message
+            message, history
         );
 
         String answer =

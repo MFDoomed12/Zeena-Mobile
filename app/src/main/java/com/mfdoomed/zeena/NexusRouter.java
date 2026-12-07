@@ -163,7 +163,7 @@ public final class NexusRouter {
 
                     try {
                         JSONObject result =
-                            NexusIntelligence.respond(c, question);
+                            NexusIntelligence.respond(c, question, history);
 
                         String answer = result.getString("answer");
                         String model = result.optString(

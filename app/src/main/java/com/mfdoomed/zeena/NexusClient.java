@@ -11,6 +11,7 @@ import java.security.cert.CertificateException;
 import javax.net.ssl.*;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 public final class NexusClient {
 
@@ -297,6 +298,12 @@ public final class NexusClient {
     public JSONObject chat(
         String token, String message
     ) throws Exception {
+        return chat(token, message, new JSONArray());
+    }
+
+    public JSONObject chat(
+        String token, String message, JSONArray history
+    ) throws Exception {
 
         if (message == null ||
             message.trim().isEmpty() ||
@@ -309,7 +316,7 @@ public final class NexusClient {
 
         return request(
             "/chat",
-            new JSONObject().put("message", message),
+            NexusContext.build(message, history),
             token,
             300000
         );
