@@ -83,8 +83,55 @@ public final class NexusSettings extends LinearLayout {
 
         label("Intelligence routing", 18);
         label(
-            "Standalone processing remains active "
-            + "during connection testing.", 13
+            "Choose where Zeena processes AI requests.",
+            13
+        );
+
+        RadioGroup routing = new RadioGroup(context);
+        routing.setOrientation(VERTICAL);
+
+        String[] modes = {
+            NexusRouter.AUTO,
+            NexusRouter.DESKTOP,
+            NexusRouter.LOCAL
+        };
+
+        String[] titles = {
+            "Automatic - prefer desktop",
+            "Desktop - PC intelligence only",
+            "Standalone - mobile intelligence only"
+        };
+
+        for (int i = 0; i < modes.length; i++) {
+            RadioButton option = new RadioButton(context);
+            option.setId(android.view.View.generateViewId());
+            option.setText(titles[i]);
+            option.setTextColor(Color.WHITE);
+            option.setPadding(0, dp(8), 0, dp(8));
+            option.setTag(modes[i]);
+            routing.addView(option);
+
+            if (modes[i].equals(NexusRouter.mode(context))) {
+                routing.check(option.getId());
+            }
+        }
+
+        addView(routing);
+
+        routing.setOnCheckedChangeListener((group, id) -> {
+            android.view.View selected = group.findViewById(id);
+            if (selected != null) {
+                NexusRouter.select(
+                    context, (String) selected.getTag()
+                );
+            }
+        });
+
+        label(
+            "Automatic and Desktop modes send AI requests "
+            + "to your paired PC over encrypted HTTPS. "
+            + "Instant device answers remain local.",
+            12
         );
 
         label(

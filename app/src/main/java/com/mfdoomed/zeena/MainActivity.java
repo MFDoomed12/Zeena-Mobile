@@ -2174,6 +2174,7 @@ public class MainActivity extends Activity {
         if(value.length()>16000){Toast.makeText(this,"Message too long; split it into smaller requests.",Toast.LENGTH_LONG).show();return;}
 
         if (!engineReady
+            && !NexusRouter.canUseDesktop(this)
             && Intelligence.answer(this, value) == null) {
             status.setText("Import or initialise the AI model first");
             Toast.makeText(this,"Set up intelligence in Settings first.",Toast.LENGTH_LONG).show();
@@ -2247,18 +2248,24 @@ public class MainActivity extends Activity {
             long ticket=0;
             try {
                 ticket=Guardian.begin(getApplicationContext(),"AI response");
-                if(Guardian.lowMemory(getApplicationContext()))throw new IOException("Android reports low memory; close other apps and retry");
-                String answer =
-                    EngineRouter.respond(
+                NexusRouter.Result routed =
+                    NexusRouter.respond(
                         getApplicationContext(), history, value, partial -> {
                         firstToken.compareAndSet(0,SystemClock.elapsedRealtime());
                         runOnUiThread(() -> {
                             if (isDestroyed()) return;
                             if(aurora!=null)aurora.responding(true);
                     writer.offer(partial);
-                        });
-                    }
+                            });
+                        },
+                        progress -> runOnUiThread(() -> {
+                            if (!isDestroyed()) {
+                                status.setText(progress);
+                            }
+                        })
                     );
+
+                String answer = routed.answer;
 
                 if (answer == null
                     || answer.trim().isEmpty()) {
@@ -2291,7 +2298,7 @@ public class MainActivity extends Activity {
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        EngineRouter.backend() + " | Response %.2fs | First update %s",seconds,
+                        routed.backend + " | Response %.2fs | First update %s",seconds,
                         firstToken.get()==0?"n/a":String.format(java.util.Locale.UK,"%.2fs",(firstToken.get()-start)/1000.0)
                     ));
 
