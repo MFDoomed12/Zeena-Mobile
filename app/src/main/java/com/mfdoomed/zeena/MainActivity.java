@@ -2260,11 +2260,8 @@ public class MainActivity extends Activity {
                         },
                         progress -> runOnUiThread(() -> {
                             if (!isDestroyed()) {
-                                status.setText(progress);
-
-                                if (firstToken.get() == 0) {
-                                    reply.setText(progress);
-                                }
+                                android.util.Log.i("ZeenaNexus", progress);
+                                status.setText("Thinking...");
 
                                 updateGraphics();
                             }
@@ -2272,6 +2269,7 @@ public class MainActivity extends Activity {
                     );
 
                 String answer = routed.answer;
+                android.util.Log.i("ZeenaNexus", routed.backend);
 
                 if (answer == null
                     || answer.trim().isEmpty()) {
@@ -2304,7 +2302,7 @@ public class MainActivity extends Activity {
 
                     status.setText(String.format(
                         java.util.Locale.UK,
-                        routed.backend + " | Response %.2fs | First update %s",seconds,
+                        "Response %.2fs | First update %s",seconds,
                         firstToken.get()==0?"n/a":String.format(java.util.Locale.UK,"%.2fs",(firstToken.get()-start)/1000.0)
                     ));
 

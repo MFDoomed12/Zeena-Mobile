@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import com.google.ai.edge.litertlm.Backend
@@ -14,6 +15,7 @@ object GemmaEngine {
 
     private var engine: Engine? = null
     private var activeBackend = "None"
+    private var appContext: Context? = null
 
     @JvmStatic
     @Synchronized
@@ -35,7 +37,9 @@ object GemmaEngine {
 
         var failure: Throwable? = null
 
-        for (useGpu in listOf(true, false)) {
+        appContext = context.applicationContext
+
+        for (useGpu in listOf(false)) {
 
             var candidate: Engine? = null
 
@@ -46,6 +50,7 @@ object GemmaEngine {
                         Backend.GPU()
                     else
                         Backend.CPU(),
+                    maxNumTokens = 2048,
                     cacheDir = context.cacheDir.absolutePath
                 )
 
@@ -170,7 +175,27 @@ object GemmaEngine {
                 }
             )
 
-            done.await()
+            val context = appContext
+                ?: throw IllegalStateException(
+                    "Gemma context unavailable"
+                )
+
+            GuardianLive(
+                context,
+                120000L,
+                Runnable {
+                    if (done.count != 0L) {
+                        conversation.cancelProcess()
+                    }
+                }
+            ).use { guardian ->
+
+                while (!done.await(1L, TimeUnit.SECONDS)) {
+                    // Wait for native cancellation acknowledgement.
+                }
+
+                guardian.check()
+            }
 
             failure.get()?.let {
                 throw IllegalStateException(
