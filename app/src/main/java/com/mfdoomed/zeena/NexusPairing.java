@@ -168,6 +168,7 @@ public final class NexusPairing {
         Context context
     ) throws Exception {
 
+        NexusMemory.disable(context);
         NexusVault.clear(context);
     }
 }

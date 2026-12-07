@@ -108,6 +108,12 @@ public final class NexusRouter {
         Consumer<String> progress
     ) throws Exception {
 
+        String command = NexusMemory.command(c, question);
+
+        if (command != null) {
+            return new Result(command, "Shared memory");
+        }
+
         String selected = mode(c);
         boolean fallback = false;
 

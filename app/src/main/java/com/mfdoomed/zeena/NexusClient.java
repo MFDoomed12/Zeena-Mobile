@@ -295,6 +295,11 @@ public final class NexusClient {
         );
     }
 
+    public JSONObject memory(String token)
+        throws Exception {
+        return request("/memory", null, token, 10000);
+    }
+
     public JSONObject chat(
         String token, String message
     ) throws Exception {

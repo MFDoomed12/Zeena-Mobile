@@ -41,7 +41,7 @@ public final class NexusIntelligence {
             credentials.getString("device_token"),
             message, history,
             Personality.selected(context),
-            false
+            NexusMemory.enabled(context)
         );
 
         String answer =
