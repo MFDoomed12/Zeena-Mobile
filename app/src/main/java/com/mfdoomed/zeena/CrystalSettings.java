@@ -94,12 +94,12 @@ public final class CrystalSettings
 
         if(page==0) {
             addView(label("Settings",25));
-            String[] names={"Appearance","Intelligence","Performance","Animations","About Zeena","Personalisation"};
-            String[] descriptions={"Colours, themes and glass","Local models and imports","Project Velocity","Atmosphere and motion","Version and development history","Choose how Zeena speaks with you"};
+            String[] names={"Appearance","Intelligence","Performance","Animations","About Zeena","Personalisation","Project Nexus"};
+            String[] descriptions={"Colours, themes and glass","Local models and imports","Project Velocity","Atmosphere and motion","Version and development history","Choose how Zeena speaks with you","Secure desktop connectivity"};
             for(int i=0;i<names.length;i++){final int target=i+1; tile(names[i]+"\n"+descriptions[i],()->open(target));}
         } else {
             tile("‹ Back to settings",()->open(0));
-            switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;case 6: identityPage();break;}
+            switch(page){case 1: appearancePage(); break;case 2: intelligencePage();break;case 3: performancePage();break;case 4: motionPage();break;case 5: aboutPage();break;case 6: identityPage();break;case 7: nexusPage();break;}
         }
         GlassMotion.styleControls(this,appearance);
         GlassMotion.bindTree(this,appearance);
@@ -313,7 +313,11 @@ public final class CrystalSettings
             Switch b=new Switch(getContext());b.setText("Themed startup");b.setTextColor(Color.WHITE);b.setChecked(appearance.natureStartup());b.setOnCheckedChangeListener((v,on)->{appearance.natureStartup(on);refresh.run();});addView(b);
         }
     }
-    private void identityPage(){
+    private void nexusPage(){
+    addView(new NexusSettings(getContext(),appearance));
+}
+
+private void identityPage(){
         IdentityView identity=new IdentityView(getContext(),appearance);addView(identity);
         tile("Save personality",()->{identity.save();android.widget.Toast.makeText(getContext(),"Personality updated",android.widget.Toast.LENGTH_SHORT).show();rebuild();});
     }
