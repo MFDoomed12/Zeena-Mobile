@@ -39,7 +39,9 @@ public final class NexusIntelligence {
 
         JSONObject result = client.chat(
             credentials.getString("device_token"),
-            message, history
+            message, history,
+            Personality.selected(context),
+            false
         );
 
         String answer =

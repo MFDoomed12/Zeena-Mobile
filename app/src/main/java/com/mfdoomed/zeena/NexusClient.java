@@ -304,6 +304,13 @@ public final class NexusClient {
     public JSONObject chat(
         String token, String message, JSONArray history
     ) throws Exception {
+        return chat(token, message, history, null, false);
+    }
+
+    public JSONObject chat(
+        String token, String message, JSONArray history,
+        String personality, boolean sharedMemory
+    ) throws Exception {
 
         if (message == null ||
             message.trim().isEmpty() ||
@@ -316,7 +323,9 @@ public final class NexusClient {
 
         return request(
             "/chat",
-            NexusContext.build(message, history),
+            NexusContext.build(message, history)
+                .put("personality", personality)
+                .put("use_shared_memory", sharedMemory),
             token,
             300000
         );
