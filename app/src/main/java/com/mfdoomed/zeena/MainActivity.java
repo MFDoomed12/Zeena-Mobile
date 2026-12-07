@@ -2261,6 +2261,12 @@ public class MainActivity extends Activity {
                         progress -> runOnUiThread(() -> {
                             if (!isDestroyed()) {
                                 status.setText(progress);
+
+                                if (firstToken.get() == 0) {
+                                    reply.setText(progress);
+                                }
+
+                                updateGraphics();
                             }
                         })
                     );
@@ -2328,6 +2334,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishRequest() {
+        Velocity.localInference(false);
         requestEpoch++;
         if(orb!=null) orb.thinking(false);
         busy=false;

@@ -14,6 +14,18 @@ public final class NexusRouter {
     public static final String DESKTOP = "desktop";
     public static final String LOCAL = "standalone";
 
+    private static volatile long offlineUntil = 0;
+
+    private static void markOffline() {
+        offlineUntil =
+            android.os.SystemClock.elapsedRealtime() + 10000L;
+    }
+
+    private static boolean coolingDown() {
+        return android.os.SystemClock.elapsedRealtime()
+            < offlineUntil;
+    }
+
     private NexusRouter() {}
 
     public static String mode(Context c) {
@@ -37,6 +49,8 @@ public final class NexusRouter {
         c.getSharedPreferences(
             "zeena_nexus_routing", Context.MODE_PRIVATE
         ).edit().putString("mode", mode).apply();
+
+        offlineUntil = 0;
     }
 
     public static boolean canUseDesktop(Context c) {
@@ -105,6 +119,8 @@ public final class NexusRouter {
                         "Pair your desktop in Project Nexus first."
                     );
                 }
+            } else if (AUTO.equals(selected) && coolingDown()) {
+                fallback = true;
             } else if (question.length() > 8000) {
                 if (DESKTOP.equals(selected)) {
                     throw new IOException(
@@ -119,6 +135,7 @@ public final class NexusRouter {
 
                 try {
                     NexusPairing.health(c);
+                    offlineUntil = 0;
                     online = true;
                 } catch (Exception e) {
                     if (securityFailure(e)) {
@@ -135,6 +152,7 @@ public final class NexusRouter {
                         );
                     }
 
+                    markOffline();
                     fallback = true;
                 }
 
@@ -206,9 +224,17 @@ public final class NexusRouter {
             );
         }
 
-        String answer = EngineRouter.respond(
-            c, history, question, update
-        );
+        String answer;
+
+        Velocity.localInference(true);
+
+        try {
+            answer = EngineRouter.respond(
+                c, history, question, update
+            );
+        } finally {
+            Velocity.localInference(false);
+        }
 
         return new Result(
             answer,

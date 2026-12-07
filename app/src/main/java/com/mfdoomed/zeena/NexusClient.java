@@ -175,7 +175,9 @@ public final class NexusClient {
         try {
             connection.setSSLSocketFactory(factory);
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(4000);
+            connection.setConnectTimeout(
+                "/health".equals(path) ? 1500 : 4000
+            );
             connection.setReadTimeout(timeout);
             connection.setUseCaches(false);
 
@@ -288,7 +290,7 @@ public final class NexusClient {
         throws Exception {
 
         return request(
-            "/health", null, token, 5000
+            "/health", null, token, 2000
         );
     }
 

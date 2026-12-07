@@ -8,6 +8,12 @@ import android.os.SystemClock;
 
 public final class Velocity {
 
+    private static volatile boolean localInference = false;
+
+    public static void localInference(boolean active) {
+        localInference = active;
+    }
+
     private static long lastCheck=-10000;
     private static boolean saver=false;
     private static int thermal=0;
@@ -38,6 +44,7 @@ public final class Velocity {
     public static int fps(Context c, Appearance a) {
         sample(c);
         if(!motionRequested(a) || thermal>=3) return 0;
+        if(localInference) return 15;
         if(saver) return 15;
         if(Edition.lite(c))
             return thermal>=2?15:requested(a);
@@ -50,11 +57,12 @@ public final class Velocity {
     }
     public static int particles(Context c, Appearance a,int requested) {
         sample(c);
+        if(localInference) return 0;
         int cap=thermal>=2||saver?8:a.performance()==0?8:a.performance()==1?20:80;
         return Math.min(Math.min(requested,cap),Edition.particleCap(c));
     }
     public static boolean richLighting(Context c,Appearance a) {
-        sample(c); return !Edition.lite(c) && !saver && thermal<2 && a.performance()==2;
+        sample(c); return !localInference && !Edition.lite(c) && !saver && thermal<2 && a.performance()==2;
     }
     private static long lastFrame=0, windowStart=0;
     private static int frames=0;
