@@ -15,6 +15,8 @@ public final class NexusSettings extends LinearLayout {
     private final Button pair;
     private final Button check;
     private final Button forget;
+    private final Button testAI;
+    private final TextView aiResult;
 
     private static final java.util.concurrent.ExecutorService
         WORKER = java.util.concurrent.Executors
@@ -68,11 +70,16 @@ public final class NexusSettings extends LinearLayout {
 
         pair = button("Pair desktop");
         check = button("Test connection");
+        testAI = button("Test desktop intelligence");
         forget = button("Forget desktop");
 
         pair.setOnClickListener(v -> pairingDialog());
         check.setOnClickListener(v -> testConnection());
         forget.setOnClickListener(v -> forgetDesktop());
+        testAI.setOnClickListener(v -> testIntelligence());
+
+        aiResult = label("", 13);
+        aiResult.setTextIsSelectable(true);
 
         label("Intelligence routing", 18);
         label(
@@ -106,6 +113,7 @@ public final class NexusSettings extends LinearLayout {
 
         pair.setEnabled(!paired);
         check.setEnabled(paired);
+        testAI.setEnabled(paired);
         forget.setEnabled(paired);
     }
 
@@ -113,6 +121,7 @@ public final class NexusSettings extends LinearLayout {
         status.setText(message);
         pair.setEnabled(false);
         check.setEnabled(false);
+        testAI.setEnabled(false);
         forget.setEnabled(false);
     }
 
@@ -216,6 +225,69 @@ public final class NexusSettings extends LinearLayout {
                     status.setText(
                         "Desktop unavailable or "
                         + "verification failed"
+                    );
+                });
+            }
+        });
+    }
+
+    private void testIntelligence() {
+        busy("Testing desktop intelligence...");
+        aiResult.setText("");
+
+        Context app = getContext()
+            .getApplicationContext();
+
+        WORKER.execute(() -> {
+            long started =
+                android.os.SystemClock.elapsedRealtime();
+
+            try {
+                NexusPairing.health(app);
+
+                org.json.JSONObject result =
+                    NexusIntelligence.respond(
+                        app,
+                        "What is 25 multiplied by 12? "
+                        + "Answer briefly."
+                    );
+
+                double seconds =
+                    (android.os.SystemClock.elapsedRealtime()
+                    - started) / 1000.0;
+
+                String answer = result.getString("answer");
+                String model = result.optString(
+                    "model", "Unknown"
+                );
+                String mode = result.optString(
+                    "mode", "Unknown"
+                );
+
+                String report = String.format(
+                    java.util.Locale.UK,
+                    "Model: %s\nMode: %s\n"
+                    + "Total time: %.2fs\n\n%s",
+                    model, mode, seconds, answer
+                );
+
+                ui.post(() -> {
+                    refreshState();
+                    status.setText(
+                        "Desktop intelligence responded"
+                    );
+                    aiResult.setText(report);
+                });
+
+            } catch (Exception e) {
+                ui.post(() -> {
+                    refreshState();
+                    status.setText(
+                        "Desktop intelligence test failed"
+                    );
+                    aiResult.setText(
+                        "Check desktop availability, "
+                        + "pairing and intelligence service."
                     );
                 });
             }
