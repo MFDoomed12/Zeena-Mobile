@@ -12,6 +12,24 @@ public final class NexusSettings extends LinearLayout {
 
     private final Appearance appearance;
     private final TextView status;
+    private final TextView unityPresence;
+    private boolean presencePending = false;
+    private int presenceGeneration = 0;
+
+    private static final java.util.concurrent.ExecutorService
+        PRESENCE_WORKER = java.util.concurrent.Executors
+            .newSingleThreadExecutor();
+
+    private final Runnable presencePoll = new Runnable() {
+        @Override public void run() {
+            if (!isAttachedToWindow()) return;
+
+            if (isShown()) pollUnityPresence();
+
+            ui.postDelayed(this, 5000L);
+        }
+    };
+
     private final Button pair;
     private final Button check;
     private final Button forget;
@@ -63,10 +81,11 @@ public final class NexusSettings extends LinearLayout {
 
         setOrientation(VERTICAL);
 
-        label("Project Nexus", 25);
+        label("Project Unity", 25);
         label("Connected intelligence", 14);
 
         status = label("Checking pairing state...", 16);
+        unityPresence = label("Unity connection inactive", 13);
 
         pair = button("Pair desktop");
         check = button("Test connection");
@@ -97,7 +116,7 @@ public final class NexusSettings extends LinearLayout {
         };
 
         String[] titles = {
-            "Automatic - prefer desktop",
+            "Adaptive - intelligent device routing",
             "Desktop - PC intelligence only",
             "Standalone - mobile intelligence only"
         };
@@ -149,6 +168,73 @@ public final class NexusSettings extends LinearLayout {
         refreshState();
     }
 
+
+    // PROJECT_UNITY_PRESENCE_UI_V020
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ui.removeCallbacks(presencePoll);
+        ui.post(presencePoll);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        presenceGeneration++;
+        ui.removeCallbacks(presencePoll);
+        super.onDetachedFromWindow();
+    }
+
+    private void pollUnityPresence() {
+
+        if (presencePending) return;
+
+        if (!NexusVault.paired(getContext())) {
+            unityPresence.setText("No desktop paired");
+            return;
+        }
+
+        if (!check.isEnabled()) return;
+
+        presencePending = true;
+
+        final int generation = presenceGeneration;
+        final Context app =
+            getContext().getApplicationContext();
+
+        PRESENCE_WORKER.execute(() -> {
+
+            String report;
+
+            try {
+                NexusPairing.health(app);
+
+                report = UnityPresence.describe(
+                    UnityPresence.read(app)
+                );
+
+            } catch (Exception e) {
+                report = "Desktop unavailable or "
+                    + "identity verification failed";
+            }
+
+            final String result = report;
+
+            ui.post(() -> {
+                presencePending = false;
+
+                if (isAttachedToWindow()
+                    && generation == presenceGeneration
+                    && NexusVault.paired(getContext())
+                    && check.isEnabled()) {
+
+                    unityPresence.setText(result);
+                }
+            });
+        });
+    }
+
+
     private void refreshState() {
         boolean paired = NexusVault.paired(getContext());
 
@@ -165,6 +251,8 @@ public final class NexusSettings extends LinearLayout {
     }
 
     private void busy(String message) {
+        presenceGeneration++;
+        unityPresence.setText("Connection operation in progress");
         status.setText(message);
         pair.setEnabled(false);
         check.setEnabled(false);

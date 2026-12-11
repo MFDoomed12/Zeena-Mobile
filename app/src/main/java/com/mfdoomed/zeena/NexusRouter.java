@@ -141,8 +141,27 @@ public final class NexusRouter {
 
                 try {
                     NexusPairing.health(c);
+
+                    // PROJECT_UNITY_ADAPTIVE_V020
+                    JSONObject presence =
+                        AUTO.equals(selected)
+                            ? UnityPresence.read(c)
+                            : null;
+
+                    if (AUTO.equals(selected)
+                        && UnityPresence.preferMobile(
+                            presence)) {
+
+                        progress.accept(
+                            "Desktop resources busy | "
+                            + "Prefer mobile intelligence"
+                        );
+
+                        fallback = true;
+                    }
+
                     offlineUntil = 0;
-                    online = true;
+                    online = !fallback;
                 } catch (Exception e) {
                     if (securityFailure(e)) {
                         throw new SecurityException(
@@ -152,7 +171,11 @@ public final class NexusRouter {
                     }
 
                     if (DESKTOP.equals(selected)
-                        || !unavailable(e)) {
+                        || (!unavailable(e)
+                            && !"Nexus HTTP 429".equals(
+                                e.getMessage())
+                            && !"Nexus HTTP 503".equals(
+                                e.getMessage()))) {
                         throw new IOException(
                             "Desktop connection could not be verified."
                         );

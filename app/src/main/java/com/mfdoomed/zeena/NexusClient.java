@@ -295,6 +295,14 @@ public final class NexusClient {
         );
     }
 
+    public JSONObject unityStatus(String token)
+        throws Exception {
+
+        return request(
+            "/unity/status", null, token, 2000
+        );
+    }
+
     public JSONObject memory(String token)
         throws Exception {
         return request("/memory", null, token, 10000);
