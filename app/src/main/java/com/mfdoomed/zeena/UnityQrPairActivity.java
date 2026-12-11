@@ -40,7 +40,7 @@ public final class UnityQrPairActivity extends Activity {
             );
 
             scanner.setDesiredBarcodeFormats(
-                IntentIntegrator.QR_CODE_TYPES
+                java.util.Collections.singletonList("QR_CODE")
             );
 
             scanner.setPrompt(
