@@ -31,6 +31,8 @@ public final class NexusSettings extends LinearLayout {
     };
 
     private final Button pair;
+    private final Button scanQr;
+    private boolean lastPaired = false;
     private final Button check;
     private final Button forget;
     private final Button testAI;
@@ -87,12 +89,22 @@ public final class NexusSettings extends LinearLayout {
         status = label("Checking pairing state...", 16);
         unityPresence = label("Unity connection inactive", 13);
 
-        pair = button("Pair desktop");
+        scanQr = button("Scan desktop QR code");
+        pair = button("Pair manually");
         check = button("Test connection");
         testAI = button("Test desktop intelligence");
         forget = button("Forget desktop");
 
         pair.setOnClickListener(v -> pairingDialog());
+
+        scanQr.setOnClickListener(v -> {
+            getContext().startActivity(
+                new android.content.Intent(
+                    getContext(),
+                    UnityQrPairActivity.class
+                )
+            );
+        });
         check.setOnClickListener(v -> testConnection());
         forget.setOnClickListener(v -> forgetDesktop());
         testAI.setOnClickListener(v -> testIntelligence());
@@ -235,6 +247,17 @@ public final class NexusSettings extends LinearLayout {
     }
 
 
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+
+        if (focused && scanQr != null
+            && lastPaired != NexusVault.paired(getContext())) {
+            refreshState();
+            pollUnityPresence();
+        }
+    }
+
     private void refreshState() {
         boolean paired = NexusVault.paired(getContext());
 
@@ -244,6 +267,8 @@ public final class NexusSettings extends LinearLayout {
                 : "No desktop paired"
         );
 
+        lastPaired = paired;
+        scanQr.setEnabled(!paired);
         pair.setEnabled(!paired);
         check.setEnabled(paired);
         testAI.setEnabled(paired);
@@ -254,6 +279,7 @@ public final class NexusSettings extends LinearLayout {
         presenceGeneration++;
         unityPresence.setText("Connection operation in progress");
         status.setText(message);
+        scanQr.setEnabled(false);
         pair.setEnabled(false);
         check.setEnabled(false);
         testAI.setEnabled(false);
