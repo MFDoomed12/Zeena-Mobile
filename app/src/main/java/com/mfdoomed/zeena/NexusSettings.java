@@ -33,6 +33,16 @@ public final class NexusSettings extends LinearLayout {
     private final Button pair;
     private final Button scanQr;
     private boolean lastPaired = false;
+    private boolean pairingAttempted = false;
+    private TextView pairingSummary;
+
+    private static final java.util.concurrent.atomic.AtomicBoolean
+        UNITY_AUTO_TEST = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    private static final java.util.concurrent.ExecutorService
+        UNITY_TEST_WORKER =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     private final Button check;
     private final Button forget;
     private final Button testAI;
@@ -84,10 +94,12 @@ public final class NexusSettings extends LinearLayout {
         setOrientation(VERTICAL);
 
         label("Project Unity", 25);
-        label("Connected intelligence", 14);
+
 
         status = label("Checking pairing state...", 16);
         unityPresence = label("Unity connection inactive", 13);
+
+        pairingSummary = label("",16);
 
         scanQr = button("Scan desktop QR code");
         pair = button("Pair manually");
@@ -95,9 +107,13 @@ public final class NexusSettings extends LinearLayout {
         testAI = button("Test desktop intelligence");
         forget = button("Forget desktop");
 
-        pair.setOnClickListener(v -> pairingDialog());
+        pair.setOnClickListener(v -> {
+            pairingAttempted = true;
+            pairingDialog();
+        });
 
         scanQr.setOnClickListener(v -> {
+            pairingAttempted = true;
             getContext().startActivity(
                 new android.content.Intent(
                     getContext(),
@@ -177,6 +193,37 @@ public final class NexusSettings extends LinearLayout {
             + "synchronisation are disabled.", 12
         );
 
+        // PROJECT_UNITY_REFINEMENT_V116
+
+        status.setVisibility(GONE);
+        unityPresence.setVisibility(GONE);
+        aiResult.setVisibility(GONE);
+
+        check.setVisibility(GONE);
+        testAI.setVisibility(GONE);
+
+        // Remove explanatory writing below routing.
+        int routingIndex = indexOfChild(routing);
+
+        if (routingIndex >= 0) {
+            for (int i = getChildCount()-1;
+                 i > routingIndex; i--) {
+
+                android.view.View child = getChildAt(i);
+
+                if (child instanceof TextView
+                    && !(child instanceof Button)) {
+
+                    child.setVisibility(GONE);
+                }
+            }
+        }
+
+        label(
+            "Everything continues to stay local between your owned Devices",
+            13
+        );
+
         refreshState();
     }
 
@@ -222,7 +269,7 @@ public final class NexusSettings extends LinearLayout {
                 NexusPairing.health(app);
 
                 report = UnityPresence.describe(
-                    UnityPresence.read(app)
+                    unityReadAndTest(app)
                 );
 
             } catch (Exception e) {
@@ -251,11 +298,155 @@ public final class NexusSettings extends LinearLayout {
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
 
+        if (focused && pairingSummary != null) {
+            updateUnityPairingSummary();
+        }
+
         if (focused && scanQr != null
             && lastPaired != NexusVault.paired(getContext())) {
             refreshState();
             pollUnityPresence();
         }
+    }
+
+
+    private void updateUnityPairingSummary() {
+
+        if (pairingSummary == null) return;
+
+        if (NexusVault.paired(getContext())) {
+
+            pairingSummary.setVisibility(VISIBLE);
+            pairingSummary.setText("Pairing successful");
+
+        } else if (pairingAttempted) {
+
+            pairingSummary.setVisibility(VISIBLE);
+            pairingSummary.setText("Pairing failed");
+
+        } else {
+
+            pairingSummary.setText("");
+            pairingSummary.setVisibility(GONE);
+        }
+    }
+
+    private static org.json.JSONObject unityReadAndTest(
+        android.content.Context context
+    ) throws Exception {
+
+        // Preserve the existing certificate-pinned
+        // authenticated presence request.
+
+        org.json.JSONObject presence =
+            UnityPresence.read(context);
+
+        try {
+
+            maybeTestUnityIntelligence(context,presence);
+
+        } catch (Exception error) {
+
+            android.util.Log.w(
+                "ZeenaUnity",
+                "Automatic intelligence check unavailable"
+            );
+        }
+
+        return presence;
+    }
+
+    private static void maybeTestUnityIntelligence(
+        android.content.Context context,
+        org.json.JSONObject presence
+    ) {
+
+        final android.content.Context app =
+            context.getApplicationContext();
+
+        // Standalone must never send an AI request
+        // to the desktop.
+
+        String mode = NexusRouter.mode(app);
+
+        if (!"automatic".equals(mode)
+            && !"desktop".equals(mode)) return;
+
+        if (!NexusVault.paired(app)) return;
+
+        if (!"online".equalsIgnoreCase(
+                presence.optString("status"))) return;
+
+        if (presence.optBoolean("gateway_busy",false))
+            return;
+
+        org.json.JSONObject routing =
+            presence.optJSONObject("routing");
+
+        if (routing != null
+            && "mobile".equals(
+                routing.optString("recommendation")))
+            return;
+
+        // Only one automatic intelligence test per
+        // process. Never generate on every poll.
+
+        if (!UNITY_AUTO_TEST.compareAndSet(false,true))
+            return;
+
+        UNITY_TEST_WORKER.execute(() -> {
+
+            try {
+
+                String currentMode =
+                    NexusRouter.mode(app);
+
+                if (!NexusVault.paired(app)
+                    || (!"automatic".equals(currentMode)
+                    && !"desktop".equals(currentMode))) {
+
+                    UNITY_AUTO_TEST.set(false);
+                    return;
+                }
+
+                // Recheck identity before inference.
+
+                NexusPairing.health(app);
+
+                // Synthetic test, no personal chat content.
+
+                org.json.JSONObject result =
+                    NexusIntelligence.respond(
+                        app,
+                        "Reply with exactly the word UNITY."
+                    );
+
+                String answer =
+                    result.optString("answer","").trim();
+
+                if (answer.isEmpty()) {
+                    throw new IllegalStateException(
+                        "Empty intelligence response"
+                    );
+                }
+
+                android.util.Log.i(
+                    "ZeenaUnity",
+                    "Automatic desktop intelligence test passed"
+                );
+
+            } catch (Exception error) {
+
+                // Do not expose credentials or chat content.
+                // Do not repeatedly wake the desktop model.
+
+                android.util.Log.w(
+                    "ZeenaUnity",
+                    "Automatic intelligence test failed: "
+                    + error.getClass().getSimpleName()
+                );
+            }
+        });
     }
 
     private void refreshState() {
@@ -267,7 +458,12 @@ public final class NexusSettings extends LinearLayout {
                 : "No desktop paired"
         );
 
+        if (lastPaired && !paired) {
+            pairingAttempted = false;
+        }
+
         lastPaired = paired;
+        updateUnityPairingSummary();
         scanQr.setEnabled(!paired);
         pair.setEnabled(!paired);
         check.setEnabled(paired);
